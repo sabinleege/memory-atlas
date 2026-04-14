@@ -1,4 +1,5 @@
 import { Outlet, Link, createRootRoute, HeadContent, Scripts } from "@tanstack/react-router";
+import { BottomNav } from "@/components/BottomNav";
 
 import appCss from "../styles.css?url";
 
