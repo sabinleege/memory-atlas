@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { Send, Sparkles } from "lucide-react";
 import { ChatMessage } from "@/components/ChatMessage";
+import { TopBar } from "@/components/TopBar";
 
 export const Route = createFileRoute("/reflect")({
   head: () => ({
@@ -44,12 +45,7 @@ function ReflectPage() {
 
   const sendMessage = () => {
     if (!input.trim()) return;
-    const userMsg: Message = {
-      id: Date.now().toString(),
-      content: input,
-      role: "user",
-      timestamp: "Now",
-    };
+    const userMsg: Message = { id: Date.now().toString(), content: input, role: "user", timestamp: "Now" };
     setMessages((prev) => [...prev, userMsg]);
     setInput("");
 
@@ -65,24 +61,20 @@ function ReflectPage() {
   };
 
   return (
-    <div className="flex flex-col h-[calc(100dvh-60px)] bg-background">
-      {/* Header */}
-      <div className="px-4 py-3 border-b border-border">
-        <div className="flex items-center gap-2">
-          <Sparkles size={18} className="text-memorial" />
-          <h1 className="text-sm font-semibold text-foreground">AI Reflection Companion</h1>
-        </div>
-        <p className="text-[11px] text-muted-foreground mt-0.5">A safe space for memory and reflection</p>
+    <div className="flex flex-col h-dvh bg-background">
+      <TopBar title="Reflection" />
+
+      <div className="px-4 py-2 border-b border-border flex items-center gap-2">
+        <Sparkles size={16} className="text-memorial" />
+        <p className="text-[11px] text-muted-foreground">A safe space for memory and reflection</p>
       </div>
 
-      {/* Messages */}
       <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3">
         {messages.map((msg) => (
           <ChatMessage key={msg.id} content={msg.content} role={msg.role} timestamp={msg.timestamp} />
         ))}
       </div>
 
-      {/* Suggested prompts */}
       {messages.length <= 1 && (
         <div className="px-4 pb-2">
           <p className="text-[11px] text-muted-foreground mb-2">Suggested prompts:</p>
@@ -100,8 +92,7 @@ function ReflectPage() {
         </div>
       )}
 
-      {/* Input */}
-      <div className="p-4 pb-20 border-t border-border">
+      <div className="p-3 pb-[calc(60px+env(safe-area-inset-bottom)+0.5rem)] border-t border-border">
         <div className="flex gap-2">
           <input
             type="text"
@@ -109,11 +100,11 @@ function ReflectPage() {
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && sendMessage()}
             placeholder="Share your thoughts..."
-            className="flex-1 bg-card text-foreground text-sm px-4 py-2.5 rounded-xl border border-border focus:outline-none focus:border-memorial placeholder:text-muted-foreground"
+            className="flex-1 bg-muted text-foreground text-sm px-4 py-2.5 rounded-full border border-border focus:outline-none focus:border-memorial placeholder:text-muted-foreground"
           />
           <button
             onClick={sendMessage}
-            className="bg-memorial text-memorial-foreground p-2.5 rounded-xl transition-opacity hover:opacity-80"
+            className="bg-foreground text-background p-2.5 rounded-full transition-opacity hover:opacity-80"
           >
             <Send size={16} />
           </button>
