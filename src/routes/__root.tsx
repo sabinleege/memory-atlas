@@ -35,11 +35,15 @@ export const Route = createRootRoute({
       { title: "Mudaheranwa — Preserve Memories, Honor History" },
       { name: "description", content: "A memory-preserving platform dedicated to documenting and reflecting on the Genocide Against the Tutsi." },
       { name: "author", content: "Mudaheranwa" },
-      { property: "og:title", content: "Mudaheranwa" },
-      { property: "og:description", content: "Preserve memories, honor history through stories, maps, and reflection." },
+      { property: "og:title", content: "Mudaheranwa — Preserve Memories, Honor History" },
+      { property: "og:description", content: "A memory-preserving platform dedicated to documenting and reflecting on the Genocide Against the Tutsi." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "theme-color", content: "#121212" },
+      { name: "twitter:title", content: "Mudaheranwa — Preserve Memories, Honor History" },
+      { name: "twitter:description", content: "A memory-preserving platform dedicated to documenting and reflecting on the Genocide Against the Tutsi." },
+      { property: "og:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/678d5517-1aa9-4798-9dd5-09b768475ecc/id-preview-a96ed759--ebe52fae-dc79-46fe-9952-bc2dbddc0f5c.lovable.app-1776590783362.png" },
+      { name: "twitter:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/678d5517-1aa9-4798-9dd5-09b768475ecc/id-preview-a96ed759--ebe52fae-dc79-46fe-9952-bc2dbddc0f5c.lovable.app-1776590783362.png" },
     ],
     links: [
       {
