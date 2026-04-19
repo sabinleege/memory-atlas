@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { MapView } from "@/components/MapView";
+import { TopBar } from "@/components/TopBar";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -15,8 +16,11 @@ export const Route = createFileRoute("/")({
 
 function Index() {
   return (
-    <div className="h-[calc(100dvh-60px)]">
-      <MapView />
+    <div className="flex flex-col h-dvh">
+      <TopBar />
+      <main className="flex-1 pb-[60px]">
+        <MapView />
+      </main>
     </div>
   );
 }

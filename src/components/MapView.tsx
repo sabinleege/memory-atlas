@@ -1,76 +1,117 @@
-import { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { Search, X, MapPin, Filter } from "lucide-react";
+import { useEffect, useState } from "react";
+import { MapContainer, TileLayer, Marker, Popup, useMap } from "react-leaflet";
+import L from "leaflet";
+import { Search, X, MapPin } from "lucide-react";
 
-interface MapPin {
+// Fix default marker icons in Leaflet when bundled
+delete (L.Icon.Default.prototype as unknown as { _getIconUrl?: unknown })._getIconUrl;
+L.Icon.Default.mergeOptions({
+  iconRetinaUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png",
+  iconUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png",
+  shadowUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png",
+});
+
+interface RwandaPin {
   id: string;
-  x: number;
-  y: number;
+  lat: number;
+  lng: number;
   type: "white" | "gray" | "red";
   label: string;
   description: string;
 }
 
-const samplePins: MapPin[] = [
-  { id: "1", x: 52, y: 35, type: "red", label: "Kigali Genocide Memorial", description: "Over 250,000 victims are buried here" },
-  { id: "2", x: 38, y: 52, type: "red", label: "Nyamata Church Memorial", description: "Site where thousands sought refuge" },
-  { id: "3", x: 60, y: 28, type: "white", label: "Survivor Story: Jean", description: "A story of resilience from Gasabo" },
-  { id: "4", x: 45, y: 65, type: "white", label: "Survivor Story: Marie", description: "Remembering family in Huye" },
-  { id: "5", x: 70, y: 45, type: "gray", label: "Community Memory", description: "Shared memories from Rwamagana" },
-  { id: "6", x: 30, y: 40, type: "red", label: "Ntarama Church", description: "Memorial site preserving history" },
-  { id: "7", x: 55, y: 55, type: "gray", label: "Songs of Remembrance", description: "Musical traditions of healing" },
-  { id: "8", x: 48, y: 42, type: "white", label: "Survivor Story: Emmanuel", description: "Finding hope in Kicukiro" },
+const PINS: RwandaPin[] = [
+  { id: "1", lat: -1.9536, lng: 30.0606, type: "red", label: "Kigali Genocide Memorial", description: "Over 250,000 victims are buried here" },
+  { id: "2", lat: -2.1492, lng: 30.0972, type: "red", label: "Nyamata Church Memorial", description: "Site where thousands sought refuge" },
+  { id: "3", lat: -2.2069, lng: 30.1247, type: "red", label: "Ntarama Church Memorial", description: "Memorial preserving history" },
+  { id: "4", lat: -2.5833, lng: 29.6167, type: "red", label: "Murambi Memorial", description: "Technical school memorial in Nyamagabe" },
+  { id: "5", lat: -1.9441, lng: 30.0619, type: "white", label: "Survivor: Jean — Gasabo", description: "A story of resilience" },
+  { id: "6", lat: -2.6075, lng: 29.7406, type: "white", label: "Survivor: Marie — Huye", description: "Remembering family" },
+  { id: "7", lat: -1.9486, lng: 30.4347, type: "gray", label: "Community Memory — Rwamagana", description: "Shared memories" },
+  { id: "8", lat: -1.6783, lng: 29.2293, type: "gray", label: "Songs of Remembrance — Rubavu", description: "Musical traditions of healing" },
 ];
+
+const FILTERS = [
+  { key: "all", label: "All" },
+  { key: "white", label: "Survivors" },
+  { key: "red", label: "Memorials" },
+  { key: "gray", label: "Memories" },
+] as const;
+
+function makeIcon(type: RwandaPin["type"]) {
+  const color =
+    type === "red" ? "oklch(0.55 0.16 22)" : type === "white" ? "#ffffff" : "oklch(0.65 0 0)";
+  const border = type === "white" ? "#1a1a1a" : "rgba(0,0,0,0.15)";
+  return L.divIcon({
+    className: "",
+    html: `<div style="width:18px;height:18px;border-radius:9999px;background:${color};border:2px solid ${border};box-shadow:0 2px 8px rgba(0,0,0,.25)"></div>`,
+    iconSize: [18, 18],
+    iconAnchor: [9, 9],
+  });
+}
+
+function FlyTo({ center }: { center: [number, number] | null }) {
+  const map = useMap();
+  useEffect(() => {
+    if (center) map.flyTo(center, 12, { duration: 1.2 });
+  }, [center, map]);
+  return null;
+}
 
 export function MapView() {
   const [search, setSearch] = useState("");
-  const [selectedPin, setSelectedPin] = useState<MapPin | null>(null);
-  const [activeFilter, setActiveFilter] = useState<string>("all");
+  const [filter, setFilter] = useState<(typeof FILTERS)[number]["key"]>("all");
+  const [flyCenter, setFlyCenter] = useState<[number, number] | null>(null);
 
-  const filteredPins = samplePins.filter((pin) => {
-    const matchesSearch = pin.label.toLowerCase().includes(search.toLowerCase()) ||
-      pin.description.toLowerCase().includes(search.toLowerCase());
-    const matchesFilter = activeFilter === "all" || pin.type === activeFilter;
+  const filtered = PINS.filter((p) => {
+    const matchesSearch =
+      !search ||
+      p.label.toLowerCase().includes(search.toLowerCase()) ||
+      p.description.toLowerCase().includes(search.toLowerCase());
+    const matchesFilter = filter === "all" || p.type === filter;
     return matchesSearch && matchesFilter;
   });
 
-  const filters = [
-    { key: "all", label: "All" },
-    { key: "white", label: "Survivor Stories" },
-    { key: "red", label: "Memorials" },
-    { key: "gray", label: "Memories" },
-  ];
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (filtered.length > 0) {
+      setFlyCenter([filtered[0].lat, filtered[0].lng]);
+    }
+  };
 
   return (
-    <div className="relative h-full w-full bg-background overflow-hidden">
-      {/* Search bar */}
-      <div className="absolute top-4 left-4 right-4 z-20">
-        <div className="relative">
+    <div className="relative h-full w-full overflow-hidden">
+      {/* Search bar overlay */}
+      <div className="absolute top-3 left-3 right-3 z-[500]">
+        <form onSubmit={handleSearchSubmit} className="relative">
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search locations in Rwanda..."
-            className="w-full bg-card text-foreground text-sm pl-9 pr-9 py-2.5 rounded-xl border border-border focus:outline-none focus:border-memorial placeholder:text-muted-foreground"
+            placeholder="Search Rwanda — Kigali, Nyamata, schools..."
+            className="w-full bg-card text-foreground text-sm pl-9 pr-9 py-2.5 rounded-full border border-border shadow-sm focus:outline-none focus:border-memorial placeholder:text-muted-foreground"
           />
           {search && (
-            <button onClick={() => setSearch("")} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground">
+            <button
+              type="button"
+              onClick={() => setSearch("")}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+            >
               <X size={16} />
             </button>
           )}
-        </div>
+        </form>
 
-        {/* Filters */}
         <div className="mt-2 flex gap-2 overflow-x-auto no-scrollbar">
-          {filters.map((f) => (
+          {FILTERS.map((f) => (
             <button
               key={f.key}
-              onClick={() => setActiveFilter(f.key)}
-              className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-medium transition-all ${
-                activeFilter === f.key
+              onClick={() => setFilter(f.key)}
+              className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-medium transition-all shadow-sm ${
+                filter === f.key
                   ? "bg-memorial text-memorial-foreground"
-                  : "bg-card text-muted-foreground border border-border"
+                  : "bg-card text-foreground border border-border"
               }`}
             >
               {f.label}
@@ -79,70 +120,35 @@ export function MapView() {
         </div>
       </div>
 
-      {/* Map area */}
-      <div className="absolute inset-0 bg-[oklch(0.12_0_0)]">
-        {/* Rwanda shape approximation */}
-        <svg viewBox="0 0 100 100" className="w-full h-full opacity-20" preserveAspectRatio="xMidYMid meet">
-          <path
-            d="M30 20 Q35 15 45 18 Q55 14 65 20 Q75 22 78 30 Q82 40 75 50 Q72 58 68 65 Q60 72 50 75 Q40 72 35 68 Q28 60 25 50 Q22 40 25 30 Q27 24 30 20Z"
-            fill="none"
-            stroke="oklch(0.3 0 0)"
-            strokeWidth="0.5"
-          />
-          {/* Grid lines */}
-          {[20, 30, 40, 50, 60, 70, 80].map((y) => (
-            <line key={`h-${y}`} x1="15" y1={y} x2="85" y2={y} stroke="oklch(0.18 0 0)" strokeWidth="0.2" />
-          ))}
-          {[20, 30, 40, 50, 60, 70, 80].map((x) => (
-            <line key={`v-${x}`} x1={x} y1="10" x2={x} y2="85" stroke="oklch(0.18 0 0)" strokeWidth="0.2" />
-          ))}
-        </svg>
-
-        {/* Pins */}
-        {filteredPins.map((pin) => (
-          <motion.button
-            key={pin.id}
-            initial={{ scale: 0 }}
-            animate={{ scale: 1 }}
-            className="absolute z-10 -translate-x-1/2 -translate-y-1/2"
-            style={{ left: `${pin.x}%`, top: `${pin.y}%` }}
-            onClick={() => setSelectedPin(pin)}
-          >
-            <div className={`pin-${pin.type} w-4 h-4 rounded-full relative`}>
-              <div className={`absolute inset-0 rounded-full pin-${pin.type} animate-ping opacity-30`} />
-            </div>
-          </motion.button>
-        ))}
-      </div>
-
-      {/* Selected pin popup */}
-      <AnimatePresence>
-        {selectedPin && (
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 20 }}
-            className="absolute bottom-24 left-4 right-4 z-30"
-          >
-            <div className="story-card p-4 memorial-glow">
-              <div className="flex items-start justify-between">
+      <MapContainer
+        center={[-1.9403, 29.8739]}
+        zoom={8}
+        scrollWheelZoom
+        className="h-full w-full"
+        zoomControl={false}
+      >
+        <TileLayer
+          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+        />
+        <FlyTo center={flyCenter} />
+        {filtered.map((pin) => (
+          <Marker key={pin.id} position={[pin.lat, pin.lng]} icon={makeIcon(pin.type)}>
+            <Popup>
+              <div className="min-w-[180px]">
                 <div className="flex items-center gap-2">
-                  <div className={`pin-${selectedPin.type} w-3 h-3 rounded-full`} />
-                  <h3 className="text-sm font-semibold text-foreground">{selectedPin.label}</h3>
+                  <div className={`pin-${pin.type} w-2.5 h-2.5 rounded-full`} />
+                  <strong className="text-foreground">{pin.label}</strong>
                 </div>
-                <button onClick={() => setSelectedPin(null)} className="text-muted-foreground">
-                  <X size={16} />
+                <p className="mt-1 text-muted-foreground">{pin.description}</p>
+                <button className="mt-2 inline-flex items-center gap-1 text-memorial font-medium">
+                  <MapPin size={11} /> View story
                 </button>
               </div>
-              <p className="mt-2 text-xs text-muted-foreground">{selectedPin.description}</p>
-              <button className="mt-3 flex items-center gap-1.5 text-memorial text-xs font-medium">
-                <MapPin size={12} />
-                View full story
-              </button>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+            </Popup>
+          </Marker>
+        ))}
+      </MapContainer>
     </div>
   );
 }

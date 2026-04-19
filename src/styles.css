@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "leaflet/dist/leaflet.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -52,52 +53,45 @@
   --font-body: var(--font-body);
 }
 
-@font-face {
-  font-family: 'Inter';
-  font-style: normal;
-  font-weight: 300 700;
-  font-display: swap;
-  src: url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
-}
-
+/* Light, Instagram-inspired theme — warm light gray + memorial red */
 :root {
-  --radius: 0.75rem;
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.185 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.185 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.985 0 0);
-  --primary-foreground: oklch(0.145 0 0);
-  --secondary: oklch(0.22 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.25 0 0);
-  --muted-foreground: oklch(0.65 0 0);
-  --accent: oklch(0.22 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.55 0.15 25);
+  --radius: 0.875rem;
+  --background: oklch(0.985 0 0);          /* near white */
+  --foreground: oklch(0.18 0 0);           /* near black text */
+  --card: oklch(1 0 0);                    /* pure white surfaces */
+  --card-foreground: oklch(0.18 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.18 0 0);
+  --primary: oklch(0.18 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.96 0 0);
+  --secondary-foreground: oklch(0.18 0 0);
+  --muted: oklch(0.95 0 0);
+  --muted-foreground: oklch(0.5 0 0);
+  --accent: oklch(0.94 0 0);
+  --accent-foreground: oklch(0.18 0 0);
+  --destructive: oklch(0.55 0.18 25);
   --destructive-foreground: oklch(0.985 0 0);
-  --border: oklch(0.3 0 0);
-  --input: oklch(0.25 0 0);
-  --ring: oklch(0.55 0.1 25);
-  --memorial: oklch(0.52 0.12 22);
+  --border: oklch(0.9 0 0);
+  --input: oklch(0.96 0 0);
+  --ring: oklch(0.55 0.15 25);
+  --memorial: oklch(0.55 0.16 22);          /* desaturated red accent */
   --memorial-foreground: oklch(0.985 0 0);
-  --surface: oklch(0.185 0 0);
-  --surface-foreground: oklch(0.985 0 0);
-  --chart-1: oklch(0.52 0.12 22);
+  --surface: oklch(0.97 0 0);              /* light gray surface */
+  --surface-foreground: oklch(0.18 0 0);
+  --chart-1: oklch(0.55 0.16 22);
   --chart-2: oklch(0.65 0 0);
   --chart-3: oklch(0.45 0 0);
   --chart-4: oklch(0.75 0 0);
   --chart-5: oklch(0.35 0 0);
-  --sidebar: oklch(0.145 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.985 0 0);
-  --sidebar-primary-foreground: oklch(0.145 0 0);
-  --sidebar-accent: oklch(0.22 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(0.3 0 0);
-  --sidebar-ring: oklch(0.55 0.1 25);
+  --sidebar: oklch(1 0 0);
+  --sidebar-foreground: oklch(0.18 0 0);
+  --sidebar-primary: oklch(0.18 0 0);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.96 0 0);
+  --sidebar-accent-foreground: oklch(0.18 0 0);
+  --sidebar-border: oklch(0.9 0 0);
+  --sidebar-ring: oklch(0.55 0.15 25);
   --font-display: 'Inter', system-ui, -apple-system, sans-serif;
   --font-body: 'Inter', system-ui, -apple-system, sans-serif;
 }
@@ -118,11 +112,14 @@
   h1, h2, h3, h4, h5, h6 {
     font-family: var(--font-display);
   }
+
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+  .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 }
 
 @layer components {
   .memorial-glow {
-    box-shadow: 0 0 20px oklch(0.52 0.12 22 / 0.15);
+    box-shadow: 0 0 24px oklch(0.55 0.16 22 / 0.18);
   }
 
   .story-card {
@@ -133,29 +130,36 @@
   }
 
   .story-card:hover {
-    border-color: oklch(0.52 0.12 22 / 0.4);
-    box-shadow: 0 4px 20px oklch(0 0 0 / 0.3);
+    border-color: oklch(0.55 0.16 22 / 0.45);
+    box-shadow: 0 4px 18px oklch(0 0 0 / 0.06);
   }
 
   .pin-white {
-    background-color: oklch(0.985 0 0);
-    box-shadow: 0 2px 8px oklch(0 0 0 / 0.4);
+    background-color: oklch(1 0 0);
+    border: 2px solid oklch(0.18 0 0);
+    box-shadow: 0 2px 8px oklch(0 0 0 / 0.2);
   }
 
   .pin-gray {
     background-color: oklch(0.65 0 0);
-    box-shadow: 0 2px 8px oklch(0 0 0 / 0.4);
+    box-shadow: 0 2px 8px oklch(0 0 0 / 0.2);
   }
 
   .pin-red {
-    background-color: oklch(0.52 0.12 22);
-    box-shadow: 0 2px 8px oklch(0.52 0.12 22 / 0.4);
+    background-color: oklch(0.55 0.16 22);
+    box-shadow: 0 2px 8px oklch(0.55 0.16 22 / 0.45);
   }
 
   .bottom-nav {
-    background-color: oklch(0.145 0 0 / 0.95);
-    backdrop-filter: blur(12px);
+    background-color: oklch(1 0 0 / 0.95);
+    backdrop-filter: blur(14px);
     border-top: 1px solid var(--color-border);
+  }
+
+  .top-bar {
+    background-color: oklch(1 0 0 / 0.95);
+    backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--color-border);
   }
 
   .emotion-tag {
@@ -168,20 +172,47 @@
   }
 
   .emotion-tag-active {
-    border-color: oklch(0.52 0.12 22);
-    color: oklch(0.52 0.12 22);
-    background-color: oklch(0.52 0.12 22 / 0.1);
+    border-color: oklch(0.55 0.16 22);
+    color: oklch(0.55 0.16 22);
+    background-color: oklch(0.55 0.16 22 / 0.1);
   }
 
   .chat-ai {
-    background-color: var(--color-card);
+    background-color: var(--color-muted);
+    color: var(--color-foreground);
     border-radius: var(--radius-lg);
     border-bottom-left-radius: 4px;
   }
 
   .chat-user {
-    background-color: var(--color-secondary);
+    background-color: var(--color-foreground);
+    color: var(--color-background);
     border-radius: var(--radius-lg);
     border-bottom-right-radius: 4px;
   }
+
+  /* Instagram-style gradient ring for avatars (story rings) */
+  .ig-ring {
+    background: conic-gradient(from 180deg at 50% 50%,
+      oklch(0.7 0.18 50),
+      oklch(0.6 0.22 350),
+      oklch(0.55 0.2 290),
+      oklch(0.7 0.18 50));
+    padding: 2px;
+    border-radius: 9999px;
+  }
+}
+
+/* Leaflet adjustments for light theme */
+.leaflet-container {
+  background: var(--color-muted);
+  font-family: var(--font-body);
+}
+.leaflet-popup-content-wrapper {
+  border-radius: 12px;
+  box-shadow: 0 4px 20px oklch(0 0 0 / 0.12);
+}
+.leaflet-popup-content {
+  margin: 12px 14px;
+  font-size: 12px;
 }
