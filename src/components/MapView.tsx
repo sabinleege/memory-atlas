@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
-import { MapContainer, TileLayer, Marker, Popup, useMap } from "react-leaflet";
+import { MapContainer, TileLayer, Marker, Popup, useMap, useMapEvents } from "react-leaflet";
 import L from "leaflet";
-import { Search, X, MapPin } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import { Search, X, MapPin, Plus, Upload, Calendar, Users, BookOpen } from "lucide-react";
 
-// Fix default marker icons in Leaflet when bundled
 delete (L.Icon.Default.prototype as unknown as { _getIconUrl?: unknown })._getIconUrl;
 L.Icon.Default.mergeOptions({
   iconRetinaUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png",
@@ -11,144 +11,343 @@ L.Icon.Default.mergeOptions({
   shadowUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png",
 });
 
-interface RwandaPin {
+export type IncidentCategory =
+  | "Memorial Site" | "Mass Grave" | "Roadblock" | "Killing Site"
+  | "Refugee Point" | "Escape Route" | "Safe House" | "Resistance Area"
+  | "Church" | "School" | "Community Center" | "Survivor Story";
+
+const CATEGORIES: IncidentCategory[] = [
+  "Memorial Site", "Mass Grave", "Roadblock", "Killing Site",
+  "Refugee Point", "Escape Route", "Safe House", "Resistance Area",
+  "Church", "School", "Community Center", "Survivor Story",
+];
+
+const CATEGORY_COLOR: Record<IncidentCategory, string> = {
+  "Memorial Site": "oklch(0.82 0.14 80)",
+  "Mass Grave": "oklch(0.58 0.14 28)",
+  "Roadblock": "oklch(0.65 0.18 35)",
+  "Killing Site": "oklch(0.45 0.16 25)",
+  "Refugee Point": "oklch(0.75 0.10 200)",
+  "Escape Route": "oklch(0.70 0.12 160)",
+  "Safe House": "oklch(0.78 0.10 140)",
+  "Resistance Area": "oklch(0.70 0.14 50)",
+  "Church": "oklch(0.85 0.05 80)",
+  "School": "oklch(0.72 0.10 220)",
+  "Community Center": "oklch(0.65 0.08 280)",
+  "Survivor Story": "oklch(0.97 0.01 80)",
+};
+
+interface Pin {
   id: string;
   lat: number;
   lng: number;
-  type: "white" | "gray" | "red";
-  label: string;
+  category: IncidentCategory;
+  title: string;
   description: string;
+  year?: string;
+  victims?: number;
 }
 
-const PINS: RwandaPin[] = [
-  { id: "1", lat: -1.9536, lng: 30.0606, type: "red", label: "Kigali Genocide Memorial", description: "Over 250,000 victims are buried here" },
-  { id: "2", lat: -2.1492, lng: 30.0972, type: "red", label: "Nyamata Church Memorial", description: "Site where thousands sought refuge" },
-  { id: "3", lat: -2.2069, lng: 30.1247, type: "red", label: "Ntarama Church Memorial", description: "Memorial preserving history" },
-  { id: "4", lat: -2.5833, lng: 29.6167, type: "red", label: "Murambi Memorial", description: "Technical school memorial in Nyamagabe" },
-  { id: "5", lat: -1.9441, lng: 30.0619, type: "white", label: "Survivor: Jean — Gasabo", description: "A story of resilience" },
-  { id: "6", lat: -2.6075, lng: 29.7406, type: "white", label: "Survivor: Marie — Huye", description: "Remembering family" },
-  { id: "7", lat: -1.9486, lng: 30.4347, type: "gray", label: "Community Memory — Rwamagana", description: "Shared memories" },
-  { id: "8", lat: -1.6783, lng: 29.2293, type: "gray", label: "Songs of Remembrance — Rubavu", description: "Musical traditions of healing" },
+const SEED_PINS: Pin[] = [
+  { id: "1", lat: -1.9536, lng: 30.0606, category: "Memorial Site", title: "Kigali Genocide Memorial", description: "Over 250,000 victims rest here.", year: "1994", victims: 250000 },
+  { id: "2", lat: -2.1492, lng: 30.0972, category: "Church", title: "Nyamata Church Memorial", description: "Site where thousands sought refuge.", year: "1994", victims: 10000 },
+  { id: "3", lat: -2.2069, lng: 30.1247, category: "Church", title: "Ntarama Church Memorial", description: "Memorial preserving the truth.", year: "1994", victims: 5000 },
+  { id: "4", lat: -2.5833, lng: 29.6167, category: "School", title: "Murambi Memorial", description: "Technical school in Nyamagabe.", year: "1994", victims: 50000 },
+  { id: "5", lat: -1.9441, lng: 30.0619, category: "Survivor Story", title: "Jean — Gasabo", description: "A story of resilience." },
+  { id: "6", lat: -2.6075, lng: 29.7406, category: "Survivor Story", title: "Marie — Huye", description: "Remembering family." },
 ];
 
-const FILTERS = [
-  { key: "all", label: "All" },
-  { key: "white", label: "Survivors" },
-  { key: "red", label: "Memorials" },
-  { key: "gray", label: "Memories" },
-] as const;
-
-function makeIcon(type: RwandaPin["type"]) {
-  const color =
-    type === "red" ? "oklch(0.55 0.16 22)" : type === "white" ? "#ffffff" : "oklch(0.65 0 0)";
-  const border = type === "white" ? "#1a1a1a" : "rgba(0,0,0,0.15)";
+function makeIcon(category: IncidentCategory) {
+  const color = CATEGORY_COLOR[category];
+  const ring = "oklch(0.16 0.005 60)";
   return L.divIcon({
     className: "",
-    html: `<div style="width:18px;height:18px;border-radius:9999px;background:${color};border:2px solid ${border};box-shadow:0 2px 8px rgba(0,0,0,.25)"></div>`,
-    iconSize: [18, 18],
-    iconAnchor: [9, 9],
+    html: `<div style="position:relative;width:22px;height:22px">
+      <div style="position:absolute;inset:0;border-radius:9999px;background:${color};opacity:.35;animation:pulse 2.4s ease-out infinite"></div>
+      <div style="position:absolute;inset:4px;border-radius:9999px;background:${color};border:2px solid ${ring};box-shadow:0 4px 14px rgba(0,0,0,.5)"></div>
+    </div>
+    <style>@keyframes pulse{0%{transform:scale(.6);opacity:.6}100%{transform:scale(1.6);opacity:0}}</style>`,
+    iconSize: [22, 22],
+    iconAnchor: [11, 11],
   });
 }
 
 function FlyTo({ center }: { center: [number, number] | null }) {
   const map = useMap();
-  useEffect(() => {
-    if (center) map.flyTo(center, 12, { duration: 1.2 });
-  }, [center, map]);
+  useEffect(() => { if (center) map.flyTo(center, 12, { duration: 1.2 }); }, [center, map]);
   return null;
 }
 
-export function MapView() {
-  const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState<(typeof FILTERS)[number]["key"]>("all");
-  const [flyCenter, setFlyCenter] = useState<[number, number] | null>(null);
+function ClickCatcher({ onClick }: { onClick: (latlng: [number, number]) => void }) {
+  useMapEvents({ click: (e) => onClick([e.latlng.lat, e.latlng.lng]) });
+  return null;
+}
 
-  const filtered = PINS.filter((p) => {
-    const matchesSearch =
-      !search ||
-      p.label.toLowerCase().includes(search.toLowerCase()) ||
+interface MapViewProps {
+  fullscreen?: boolean;
+}
+
+export function MapView({ fullscreen = true }: MapViewProps) {
+  const [mounted, setMounted] = useState(false);
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState<IncidentCategory | "all">("all");
+  const [flyCenter, setFlyCenter] = useState<[number, number] | null>(null);
+  const [pins, setPins] = useState<Pin[]>(SEED_PINS);
+  const [draftLatLng, setDraftLatLng] = useState<[number, number] | null>(null);
+
+  // Mount client-only to avoid Leaflet SSR hydration mismatch
+  useEffect(() => { setMounted(true); }, []);
+
+  const filtered = pins.filter((p) => {
+    const matchesSearch = !search ||
+      p.title.toLowerCase().includes(search.toLowerCase()) ||
       p.description.toLowerCase().includes(search.toLowerCase());
-    const matchesFilter = filter === "all" || p.type === filter;
+    const matchesFilter = filter === "all" || p.category === filter;
     return matchesSearch && matchesFilter;
   });
 
-  const handleSearchSubmit = (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (filtered.length > 0) {
-      setFlyCenter([filtered[0].lat, filtered[0].lng]);
-    }
+    if (filtered.length > 0) setFlyCenter([filtered[0].lat, filtered[0].lng]);
+  };
+
+  const addPin = (data: Omit<Pin, "id" | "lat" | "lng">) => {
+    if (!draftLatLng) return;
+    setPins((prev) => [
+      { id: crypto.randomUUID(), lat: draftLatLng[0], lng: draftLatLng[1], ...data },
+      ...prev,
+    ]);
+    setDraftLatLng(null);
   };
 
   return (
-    <div className="relative h-full w-full overflow-hidden">
-      {/* Search bar overlay */}
-      <div className="absolute top-3 left-3 right-3 z-[500]">
-        <form onSubmit={handleSearchSubmit} className="relative">
+    <div className={`relative w-full overflow-hidden ${fullscreen ? "h-full" : "h-[420px] rounded-2xl border border-border"}`}>
+      {/* Search + filters overlay */}
+      <div className="absolute top-3 left-3 right-3 z-[500] space-y-2">
+        <form onSubmit={handleSubmit} className="relative">
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search Rwanda — Kigali, Nyamata, schools..."
-            className="w-full bg-card text-foreground text-sm pl-9 pr-9 py-2.5 rounded-full border border-border shadow-sm focus:outline-none focus:border-memorial placeholder:text-muted-foreground"
+            placeholder="Search Rwanda — Kigali, Nyamata, Murambi..."
+            className="w-full glass-strong text-foreground text-sm pl-9 pr-9 py-2.5 rounded-full focus:outline-none focus:ring-1 focus:ring-primary placeholder:text-muted-foreground"
           />
           {search && (
-            <button
-              type="button"
-              onClick={() => setSearch("")}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-            >
+            <button type="button" onClick={() => setSearch("")} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground">
               <X size={16} />
             </button>
           )}
         </form>
 
-        <div className="mt-2 flex gap-2 overflow-x-auto no-scrollbar">
-          {FILTERS.map((f) => (
-            <button
-              key={f.key}
-              onClick={() => setFilter(f.key)}
-              className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-medium transition-all shadow-sm ${
-                filter === f.key
-                  ? "bg-memorial text-memorial-foreground"
-                  : "bg-card text-foreground border border-border"
-              }`}
-            >
-              {f.label}
-            </button>
+        <div className="flex gap-2 overflow-x-auto no-scrollbar">
+          <button onClick={() => setFilter("all")} className={`chip ${filter === "all" ? "chip-active" : ""}`}>All</button>
+          {CATEGORIES.map((c) => (
+            <button key={c} onClick={() => setFilter(c)} className={`chip ${filter === c ? "chip-active" : ""}`}>{c}</button>
           ))}
         </div>
       </div>
 
-      <MapContainer
-        center={[-1.9403, 29.8739]}
-        zoom={8}
-        scrollWheelZoom
-        className="h-full w-full"
-        zoomControl={false}
-      >
-        <TileLayer
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-        />
-        <FlyTo center={flyCenter} />
-        {filtered.map((pin) => (
-          <Marker key={pin.id} position={[pin.lat, pin.lng]} icon={makeIcon(pin.type)}>
-            <Popup>
-              <div className="min-w-[180px]">
-                <div className="flex items-center gap-2">
-                  <div className={`pin-${pin.type} w-2.5 h-2.5 rounded-full`} />
-                  <strong className="text-foreground">{pin.label}</strong>
+      {/* Hint */}
+      <div className="absolute bottom-3 left-3 right-3 z-[500] flex justify-center pointer-events-none">
+        <div className="glass-strong px-3 py-1.5 rounded-full text-[11px] text-muted-foreground flex items-center gap-1.5">
+          <Plus size={12} className="text-primary" /> Tap anywhere on the map to drop a memorial pin
+        </div>
+      </div>
+
+      {mounted ? (
+        <MapContainer
+          center={[-1.9403, 29.8739]}
+          zoom={8}
+          scrollWheelZoom
+          className="h-full w-full"
+          zoomControl={false}
+        >
+          <TileLayer
+            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'
+            url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
+          />
+          <FlyTo center={flyCenter} />
+          <ClickCatcher onClick={setDraftLatLng} />
+          {filtered.map((pin) => (
+            <Marker key={pin.id} position={[pin.lat, pin.lng]} icon={makeIcon(pin.category)}>
+              <Popup>
+                <div className="min-w-[200px]">
+                  <div className="flex items-center gap-2">
+                    <div className="w-2.5 h-2.5 rounded-full" style={{ background: CATEGORY_COLOR[pin.category] }} />
+                    <strong style={{ color: "oklch(0.97 0.01 80)" }}>{pin.title}</strong>
+                  </div>
+                  <p className="mt-1" style={{ color: "oklch(0.7 0.02 70)" }}>{pin.description}</p>
+                  <div className="mt-2 flex flex-wrap gap-1.5 text-[10px]" style={{ color: "oklch(0.7 0.02 70)" }}>
+                    <span className="px-1.5 py-0.5 rounded-full border border-current">{pin.category}</span>
+                    {pin.year && <span className="px-1.5 py-0.5 rounded-full border border-current flex items-center gap-1"><Calendar size={9} /> {pin.year}</span>}
+                    {pin.victims && <span className="px-1.5 py-0.5 rounded-full border border-current flex items-center gap-1"><Users size={9} /> {pin.victims.toLocaleString()}</span>}
+                  </div>
+                  <button className="mt-2 inline-flex items-center gap-1 font-medium" style={{ color: "oklch(0.82 0.14 80)" }}>
+                    <BookOpen size={11} /> Read full story
+                  </button>
                 </div>
-                <p className="mt-1 text-muted-foreground">{pin.description}</p>
-                <button className="mt-2 inline-flex items-center gap-1 text-memorial font-medium">
-                  <MapPin size={11} /> View story
-                </button>
-              </div>
-            </Popup>
-          </Marker>
-        ))}
-      </MapContainer>
+              </Popup>
+            </Marker>
+          ))}
+          {draftLatLng && (
+            <Marker position={draftLatLng} icon={makeIcon("Memorial Site")} />
+          )}
+        </MapContainer>
+      ) : (
+        <div className="h-full w-full flex items-center justify-center text-muted-foreground text-xs">Loading map…</div>
+      )}
+
+      {/* Contribute modal */}
+      <AnimatePresence>
+        {draftLatLng && (
+          <ContributeModal
+            latlng={draftLatLng}
+            onClose={() => setDraftLatLng(null)}
+            onSubmit={addPin}
+          />
+        )}
+      </AnimatePresence>
     </div>
+  );
+}
+
+function ContributeModal({
+  latlng,
+  onClose,
+  onSubmit,
+}: {
+  latlng: [number, number];
+  onClose: () => void;
+  onSubmit: (data: Omit<Pin, "id" | "lat" | "lng">) => void;
+}) {
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [category, setCategory] = useState<IncidentCategory>("Memorial Site");
+  const [year, setYear] = useState("");
+  const [victims, setVictims] = useState("");
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!title.trim()) return;
+    onSubmit({
+      title: title.trim(),
+      description: description.trim(),
+      category,
+      year: year.trim() || undefined,
+      victims: victims ? Number(victims) : undefined,
+    });
+  };
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      className="fixed inset-0 z-[1000] flex items-end sm:items-center justify-center bg-black/70 p-0 sm:p-4"
+      onClick={onClose}
+    >
+      <motion.div
+        initial={{ y: 40, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        exit={{ y: 40, opacity: 0 }}
+        transition={{ type: "spring", damping: 26, stiffness: 280 }}
+        onClick={(e) => e.stopPropagation()}
+        className="glass-strong w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 max-h-[88vh] overflow-y-auto gold-glow"
+      >
+        <div className="flex items-center justify-between mb-4">
+          <div>
+            <h2 className="text-xl font-display gold-text">Document a Memory</h2>
+            <p className="text-[11px] text-muted-foreground flex items-center gap-1 mt-0.5">
+              <MapPin size={11} /> {latlng[0].toFixed(4)}, {latlng[1].toFixed(4)}
+            </p>
+          </div>
+          <button onClick={onClose} className="p-1.5 text-muted-foreground hover:text-foreground">
+            <X size={20} />
+          </button>
+        </div>
+
+        <form onSubmit={submit} className="space-y-3">
+          <div>
+            <label className="text-[11px] text-muted-foreground uppercase tracking-wider">Title</label>
+            <input
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="What happened here?"
+              className="mt-1 w-full bg-input text-foreground text-sm px-3 py-2.5 rounded-xl border border-border focus:outline-none focus:border-primary"
+              required
+              maxLength={120}
+            />
+          </div>
+
+          <div>
+            <label className="text-[11px] text-muted-foreground uppercase tracking-wider">Category</label>
+            <div className="mt-1 flex flex-wrap gap-1.5">
+              {CATEGORIES.map((c) => (
+                <button
+                  type="button"
+                  key={c}
+                  onClick={() => setCategory(c)}
+                  className={`chip ${category === c ? "chip-active" : ""}`}
+                >
+                  {c}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <label className="text-[11px] text-muted-foreground uppercase tracking-wider">Description / Testimony</label>
+            <textarea
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Share what happened, who was there, what should be remembered..."
+              rows={4}
+              className="mt-1 w-full bg-input text-foreground text-sm px-3 py-2.5 rounded-xl border border-border focus:outline-none focus:border-primary resize-none"
+              maxLength={2000}
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="text-[11px] text-muted-foreground uppercase tracking-wider">Year</label>
+              <input
+                value={year}
+                onChange={(e) => setYear(e.target.value)}
+                placeholder="1994"
+                className="mt-1 w-full bg-input text-foreground text-sm px-3 py-2.5 rounded-xl border border-border focus:outline-none focus:border-primary"
+                maxLength={4}
+              />
+            </div>
+            <div>
+              <label className="text-[11px] text-muted-foreground uppercase tracking-wider">Estimated victims</label>
+              <input
+                type="number"
+                value={victims}
+                onChange={(e) => setVictims(e.target.value)}
+                placeholder="optional"
+                min="0"
+                className="mt-1 w-full bg-input text-foreground text-sm px-3 py-2.5 rounded-xl border border-border focus:outline-none focus:border-primary"
+              />
+            </div>
+          </div>
+
+          <button
+            type="button"
+            className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border border-dashed border-border text-xs text-muted-foreground hover:border-primary hover:text-primary transition-colors"
+          >
+            <Upload size={14} /> Attach photos, video, or audio (coming soon)
+          </button>
+
+          <p className="text-[10px] text-muted-foreground leading-relaxed">
+            Contributions are treated with respect. Visible to the community after review.
+          </p>
+
+          <button type="submit" className="btn-gold w-full py-3 text-sm">
+            Place memorial pin
+          </button>
+        </form>
+      </motion.div>
+    </motion.div>
   );
 }
