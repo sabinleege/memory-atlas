@@ -23,7 +23,8 @@ const sections = [
   {
     title: "Explore",
     items: [
-      { to: "/" as const, icon: MapPin, label: "Map" },
+      { to: "/" as const, icon: BookOpen, label: "Home Feed" },
+      { to: "/map" as const, icon: MapPin, label: "Memory Map" },
       { to: "/stories" as const, icon: BookOpen, label: "Stories" },
     ],
   },
