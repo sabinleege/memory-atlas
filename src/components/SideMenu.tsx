@@ -1,10 +1,11 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   X, User, Settings, Archive, Bookmark, BookOpen, MapPin,
-  Bell, Shield, HelpCircle, LogOut, Moon, Clock, Heart
+  Bell, Shield, HelpCircle, LogOut, LogIn, Moon, Clock, Heart
 } from "lucide-react";
 import { useProfile } from "@/lib/profile-store";
+import { useAuth, signOut } from "@/lib/use-auth";
 
 interface SideMenuProps {
   open: boolean;
