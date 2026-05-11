@@ -45,6 +45,13 @@ const sections = [
 
 export function SideMenu({ open, onClose }: SideMenuProps) {
   const { profile } = useProfile();
+  const { user } = useAuth();
+  const navigate = useNavigate();
+
+  const handleAuth = async () => {
+    if (user) { await signOut(); onClose(); navigate({ to: "/" }); }
+    else { onClose(); navigate({ to: "/auth" }); }
+  };
 
   return (
     <AnimatePresence>
