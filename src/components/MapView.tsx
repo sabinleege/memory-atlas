@@ -1,8 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
 import { MapContainer, TileLayer, Marker, Popup, useMap, useMapEvents } from "react-leaflet";
 import L from "leaflet";
 import { motion, AnimatePresence } from "framer-motion";
-import { Search, X, MapPin, Plus, Upload, Calendar, Users, BookOpen } from "lucide-react";
+import { Search, X, MapPin, Plus, Upload, Calendar, Users, BookOpen, Loader2 } from "lucide-react";
+import { useAuth } from "@/lib/use-auth";
+import { useContributions, createContribution, uploadContributionMedia, type Contribution } from "@/lib/contributions";
 
 delete (L.Icon.Default.prototype as unknown as { _getIconUrl?: unknown })._getIconUrl;
 L.Icon.Default.mergeOptions({
