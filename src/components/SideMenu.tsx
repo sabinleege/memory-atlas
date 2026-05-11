@@ -1,10 +1,11 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   X, User, Settings, Archive, Bookmark, BookOpen, MapPin,
-  Bell, Shield, HelpCircle, LogOut, Moon, Clock, Heart
+  Bell, Shield, HelpCircle, LogOut, LogIn, Moon, Clock, Heart
 } from "lucide-react";
 import { useProfile } from "@/lib/profile-store";
+import { useAuth, signOut } from "@/lib/use-auth";
 
 interface SideMenuProps {
   open: boolean;
@@ -44,6 +45,13 @@ const sections = [
 
 export function SideMenu({ open, onClose }: SideMenuProps) {
   const { profile } = useProfile();
+  const { user } = useAuth();
+  const navigate = useNavigate();
+
+  const handleAuth = async () => {
+    if (user) { await signOut(); onClose(); navigate({ to: "/" }); }
+    else { onClose(); navigate({ to: "/auth" }); }
+  };
 
   return (
     <AnimatePresence>
@@ -112,9 +120,9 @@ export function SideMenu({ open, onClose }: SideMenuProps) {
               ))}
             </nav>
 
-            <button className="flex items-center gap-3 px-4 py-3 text-sm text-foreground border-t border-border hover:bg-muted transition-colors">
-              <LogOut size={18} className="text-muted-foreground" />
-              <span>Log out</span>
+            <button onClick={handleAuth} className="flex items-center gap-3 px-4 py-3 text-sm text-foreground border-t border-border hover:bg-muted transition-colors">
+              {user ? <LogOut size={18} className="text-muted-foreground" /> : <LogIn size={18} className="text-muted-foreground" />}
+              <span>{user ? "Log out" : "Sign in / Sign up"}</span>
             </button>
           </motion.aside>
         </>

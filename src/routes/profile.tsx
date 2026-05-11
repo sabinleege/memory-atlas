@@ -4,7 +4,8 @@ import { useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { Camera, Grid3x3, Bookmark, Archive as ArchiveIcon, Share2, Settings as SettingsIcon } from "lucide-react";
 import { TopBar } from "@/components/TopBar";
-import { useProfile, fileToDataUrl } from "@/lib/profile-store";
+import { useProfile, fileToDataUrl, uploadAvatar } from "@/lib/profile-store";
+import { useAuth } from "@/lib/use-auth";
 import { useArchive } from "@/lib/archive-store";
 import { ShareSheet } from "@/components/ShareSheet";
 
@@ -30,8 +31,12 @@ function ProfilePage() {
   const [tab, setTab] = useState<"posts" | "saved" | "archive">("posts");
   const [shareOpen, setShareOpen] = useState(false);
 
+  const { user } = useAuth();
   const onAvatar = async (file: File | null) => {
     if (!file) return;
+    if (user) {
+      try { const url = await uploadAvatar(user.id, file); update({ avatar: url }); return; } catch { /* fall back */ }
+    }
     const url = await fileToDataUrl(file);
     update({ avatar: url });
   };

@@ -1,8 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
 import { MapContainer, TileLayer, Marker, Popup, useMap, useMapEvents } from "react-leaflet";
 import L from "leaflet";
 import { motion, AnimatePresence } from "framer-motion";
-import { Search, X, MapPin, Plus, Upload, Calendar, Users, BookOpen } from "lucide-react";
+import { Search, X, MapPin, Plus, Upload, Calendar, Users, BookOpen, Loader2 } from "lucide-react";
+import { useAuth } from "@/lib/use-auth";
+import { useContributions, createContribution, uploadContributionMedia, type Contribution } from "@/lib/contributions";
 
 delete (L.Icon.Default.prototype as unknown as { _getIconUrl?: unknown })._getIconUrl;
 L.Icon.Default.mergeOptions({
@@ -92,13 +95,31 @@ export function MapView({ fullscreen = true }: MapViewProps) {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<IncidentCategory | "all">("all");
   const [flyCenter, setFlyCenter] = useState<[number, number] | null>(null);
-  const [pins, setPins] = useState<Pin[]>(SEED_PINS);
   const [draftLatLng, setDraftLatLng] = useState<[number, number] | null>(null);
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const { items: dbItems, refresh } = useContributions();
 
-  // Mount client-only to avoid Leaflet SSR hydration mismatch
   useEffect(() => { setMounted(true); }, []);
 
-  const filtered = pins.filter((p) => {
+  // Merge seed pins (always shown) with database contributions (geo only)
+  const allPins: Pin[] = [
+    ...SEED_PINS,
+    ...dbItems
+      .filter((c) => c.lat != null && c.lng != null)
+      .map((c) => ({
+        id: c.id,
+        lat: c.lat as number,
+        lng: c.lng as number,
+        category: (CATEGORIES.includes(c.category as IncidentCategory) ? c.category : "Memorial Site") as IncidentCategory,
+        title: c.title,
+        description: c.testimony ?? "",
+        year: c.year ? String(c.year) : undefined,
+        victims: c.victim_count ?? undefined,
+      })),
+  ];
+
+  const filtered = allPins.filter((p) => {
     const matchesSearch = !search ||
       p.title.toLowerCase().includes(search.toLowerCase()) ||
       p.description.toLowerCase().includes(search.toLowerCase());
@@ -111,13 +132,36 @@ export function MapView({ fullscreen = true }: MapViewProps) {
     if (filtered.length > 0) setFlyCenter([filtered[0].lat, filtered[0].lng]);
   };
 
-  const addPin = (data: Omit<Pin, "id" | "lat" | "lng">) => {
-    if (!draftLatLng) return;
-    setPins((prev) => [
-      { id: crypto.randomUUID(), lat: draftLatLng[0], lng: draftLatLng[1], ...data },
-      ...prev,
-    ]);
+  const handleMapClick = (latlng: [number, number]) => {
+    if (!user) {
+      navigate({ to: "/auth" });
+      return;
+    }
+    setDraftLatLng(latlng);
+  };
+
+  const submitContribution = async (data: {
+    title: string; category: IncidentCategory; description: string;
+    year?: string; victims?: number; files: File[];
+  }) => {
+    if (!user || !draftLatLng) return;
+    let media_urls: string[] = [];
+    for (const f of data.files) {
+      try { media_urls.push(await uploadContributionMedia(user.id, f)); } catch { /* ignore */ }
+    }
+    await createContribution({
+      user_id: user.id,
+      title: data.title,
+      category: data.category,
+      testimony: data.description || undefined,
+      year: data.year ? Number(data.year) : undefined,
+      victim_count: data.victims,
+      lat: draftLatLng[0],
+      lng: draftLatLng[1],
+      media_urls,
+    });
     setDraftLatLng(null);
+    await refresh();
   };
 
   return (
@@ -151,7 +195,7 @@ export function MapView({ fullscreen = true }: MapViewProps) {
       {/* Hint */}
       <div className="absolute bottom-3 left-3 right-3 z-[500] flex justify-center pointer-events-none">
         <div className="glass-strong px-3 py-1.5 rounded-full text-[11px] text-muted-foreground flex items-center gap-1.5">
-          <Plus size={12} className="text-primary" /> Tap anywhere on the map to drop a memorial pin
+          <Plus size={12} className="text-primary" /> {user ? "Tap anywhere to drop a memorial pin" : "Sign in to contribute · Tap to begin"}
         </div>
       </div>
 
@@ -168,7 +212,7 @@ export function MapView({ fullscreen = true }: MapViewProps) {
             url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
           />
           <FlyTo center={flyCenter} />
-          <ClickCatcher onClick={setDraftLatLng} />
+          <ClickCatcher onClick={handleMapClick} />
           {filtered.map((pin) => (
             <Marker key={pin.id} position={[pin.lat, pin.lng]} icon={makeIcon(pin.category)}>
               <Popup>
@@ -183,9 +227,6 @@ export function MapView({ fullscreen = true }: MapViewProps) {
                     {pin.year && <span className="px-1.5 py-0.5 rounded-full border border-current flex items-center gap-1"><Calendar size={9} /> {pin.year}</span>}
                     {pin.victims && <span className="px-1.5 py-0.5 rounded-full border border-current flex items-center gap-1"><Users size={9} /> {pin.victims.toLocaleString()}</span>}
                   </div>
-                  <button className="mt-2 inline-flex items-center gap-1 font-medium" style={{ color: "oklch(0.82 0.14 80)" }}>
-                    <BookOpen size={11} /> Read full story
-                  </button>
                 </div>
               </Popup>
             </Marker>
@@ -198,13 +239,12 @@ export function MapView({ fullscreen = true }: MapViewProps) {
         <div className="h-full w-full flex items-center justify-center text-muted-foreground text-xs">Loading map…</div>
       )}
 
-      {/* Contribute modal */}
       <AnimatePresence>
         {draftLatLng && (
           <ContributeModal
             latlng={draftLatLng}
             onClose={() => setDraftLatLng(null)}
-            onSubmit={addPin}
+            onSubmit={submitContribution}
           />
         )}
       </AnimatePresence>
@@ -219,38 +259,41 @@ function ContributeModal({
 }: {
   latlng: [number, number];
   onClose: () => void;
-  onSubmit: (data: Omit<Pin, "id" | "lat" | "lng">) => void;
+  onSubmit: (data: { title: string; category: IncidentCategory; description: string; year?: string; victims?: number; files: File[] }) => Promise<void>;
 }) {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [category, setCategory] = useState<IncidentCategory>("Memorial Site");
   const [year, setYear] = useState("");
   const [victims, setVictims] = useState("");
+  const [files, setFiles] = useState<File[]>([]);
+  const [busy, setBusy] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim()) return;
-    onSubmit({
-      title: title.trim(),
-      description: description.trim(),
-      category,
-      year: year.trim() || undefined,
-      victims: victims ? Number(victims) : undefined,
-    });
+    if (!title.trim() || busy) return;
+    setBusy(true);
+    try {
+      await onSubmit({
+        title: title.trim(),
+        description: description.trim(),
+        category,
+        year: year.trim() || undefined,
+        victims: victims ? Number(victims) : undefined,
+        files,
+      });
+    } finally { setBusy(false); }
   };
 
   return (
     <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
+      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
       className="fixed inset-0 z-[1000] flex items-end sm:items-center justify-center bg-black/70 p-0 sm:p-4"
       onClick={onClose}
     >
       <motion.div
-        initial={{ y: 40, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        exit={{ y: 40, opacity: 0 }}
+        initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 40, opacity: 0 }}
         transition={{ type: "spring", damping: 26, stiffness: 280 }}
         onClick={(e) => e.stopPropagation()}
         className="glass-strong w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 max-h-[88vh] overflow-y-auto gold-glow"
@@ -262,88 +305,59 @@ function ContributeModal({
               <MapPin size={11} /> {latlng[0].toFixed(4)}, {latlng[1].toFixed(4)}
             </p>
           </div>
-          <button onClick={onClose} className="p-1.5 text-muted-foreground hover:text-foreground">
-            <X size={20} />
-          </button>
+          <button onClick={onClose} className="p-1.5 text-muted-foreground hover:text-foreground"><X size={20} /></button>
         </div>
 
         <form onSubmit={submit} className="space-y-3">
           <div>
             <label className="text-[11px] text-muted-foreground uppercase tracking-wider">Title</label>
-            <input
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="What happened here?"
-              className="mt-1 w-full bg-input text-foreground text-sm px-3 py-2.5 rounded-xl border border-border focus:outline-none focus:border-primary"
-              required
-              maxLength={120}
-            />
+            <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="What happened here?"
+              className="mt-1 w-full bg-input text-foreground text-sm px-3 py-2.5 rounded-xl border border-border focus:outline-none focus:border-primary" required maxLength={120} />
           </div>
 
           <div>
             <label className="text-[11px] text-muted-foreground uppercase tracking-wider">Category</label>
             <div className="mt-1 flex flex-wrap gap-1.5">
               {CATEGORIES.map((c) => (
-                <button
-                  type="button"
-                  key={c}
-                  onClick={() => setCategory(c)}
-                  className={`chip ${category === c ? "chip-active" : ""}`}
-                >
-                  {c}
-                </button>
+                <button type="button" key={c} onClick={() => setCategory(c)} className={`chip ${category === c ? "chip-active" : ""}`}>{c}</button>
               ))}
             </div>
           </div>
 
           <div>
             <label className="text-[11px] text-muted-foreground uppercase tracking-wider">Description / Testimony</label>
-            <textarea
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Share what happened, who was there, what should be remembered..."
-              rows={4}
-              className="mt-1 w-full bg-input text-foreground text-sm px-3 py-2.5 rounded-xl border border-border focus:outline-none focus:border-primary resize-none"
-              maxLength={2000}
-            />
+            <textarea value={description} onChange={(e) => setDescription(e.target.value)}
+              placeholder="Share what happened, who was there, what should be remembered..." rows={4}
+              className="mt-1 w-full bg-input text-foreground text-sm px-3 py-2.5 rounded-xl border border-border focus:outline-none focus:border-primary resize-none" maxLength={2000} />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="text-[11px] text-muted-foreground uppercase tracking-wider">Year</label>
-              <input
-                value={year}
-                onChange={(e) => setYear(e.target.value)}
-                placeholder="1994"
-                className="mt-1 w-full bg-input text-foreground text-sm px-3 py-2.5 rounded-xl border border-border focus:outline-none focus:border-primary"
-                maxLength={4}
-              />
+              <input value={year} onChange={(e) => setYear(e.target.value)} placeholder="1994"
+                className="mt-1 w-full bg-input text-foreground text-sm px-3 py-2.5 rounded-xl border border-border focus:outline-none focus:border-primary" maxLength={4} />
             </div>
             <div>
               <label className="text-[11px] text-muted-foreground uppercase tracking-wider">Estimated victims</label>
-              <input
-                type="number"
-                value={victims}
-                onChange={(e) => setVictims(e.target.value)}
-                placeholder="optional"
-                min="0"
-                className="mt-1 w-full bg-input text-foreground text-sm px-3 py-2.5 rounded-xl border border-border focus:outline-none focus:border-primary"
-              />
+              <input type="number" value={victims} onChange={(e) => setVictims(e.target.value)} placeholder="optional" min="0"
+                className="mt-1 w-full bg-input text-foreground text-sm px-3 py-2.5 rounded-xl border border-border focus:outline-none focus:border-primary" />
             </div>
           </div>
 
-          <button
-            type="button"
+          <button type="button" onClick={() => fileRef.current?.click()}
             className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border border-dashed border-border text-xs text-muted-foreground hover:border-primary hover:text-primary transition-colors"
           >
-            <Upload size={14} /> Attach photos, video, or audio (coming soon)
+            <Upload size={14} /> {files.length > 0 ? `${files.length} file(s) attached` : "Attach photos or audio"}
           </button>
+          <input ref={fileRef} type="file" accept="image/*,audio/*" multiple className="hidden"
+            onChange={(e) => setFiles(Array.from(e.target.files ?? []))} />
 
           <p className="text-[10px] text-muted-foreground leading-relaxed">
-            Contributions are treated with respect. Visible to the community after review.
+            Contributions are treated with respect and preserved for the community.
           </p>
 
-          <button type="submit" className="btn-gold w-full py-3 text-sm">
+          <button type="submit" disabled={busy} className="btn-gold w-full py-3 text-sm flex items-center justify-center gap-2 disabled:opacity-50">
+            {busy && <Loader2 size={14} className="animate-spin" />}
             Place memorial pin
           </button>
         </form>
