@@ -95,13 +95,31 @@ export function MapView({ fullscreen = true }: MapViewProps) {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<IncidentCategory | "all">("all");
   const [flyCenter, setFlyCenter] = useState<[number, number] | null>(null);
-  const [pins, setPins] = useState<Pin[]>(SEED_PINS);
   const [draftLatLng, setDraftLatLng] = useState<[number, number] | null>(null);
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const { items: dbItems, refresh } = useContributions();
 
-  // Mount client-only to avoid Leaflet SSR hydration mismatch
   useEffect(() => { setMounted(true); }, []);
 
-  const filtered = pins.filter((p) => {
+  // Merge seed pins (always shown) with database contributions (geo only)
+  const allPins: Pin[] = [
+    ...SEED_PINS,
+    ...dbItems
+      .filter((c) => c.lat != null && c.lng != null)
+      .map((c) => ({
+        id: c.id,
+        lat: c.lat as number,
+        lng: c.lng as number,
+        category: (CATEGORIES.includes(c.category as IncidentCategory) ? c.category : "Memorial Site") as IncidentCategory,
+        title: c.title,
+        description: c.testimony ?? "",
+        year: c.year ? String(c.year) : undefined,
+        victims: c.victim_count ?? undefined,
+      })),
+  ];
+
+  const filtered = allPins.filter((p) => {
     const matchesSearch = !search ||
       p.title.toLowerCase().includes(search.toLowerCase()) ||
       p.description.toLowerCase().includes(search.toLowerCase());
@@ -114,13 +132,36 @@ export function MapView({ fullscreen = true }: MapViewProps) {
     if (filtered.length > 0) setFlyCenter([filtered[0].lat, filtered[0].lng]);
   };
 
-  const addPin = (data: Omit<Pin, "id" | "lat" | "lng">) => {
-    if (!draftLatLng) return;
-    setPins((prev) => [
-      { id: crypto.randomUUID(), lat: draftLatLng[0], lng: draftLatLng[1], ...data },
-      ...prev,
-    ]);
+  const handleMapClick = (latlng: [number, number]) => {
+    if (!user) {
+      navigate({ to: "/auth" });
+      return;
+    }
+    setDraftLatLng(latlng);
+  };
+
+  const submitContribution = async (data: {
+    title: string; category: IncidentCategory; description: string;
+    year?: string; victims?: number; files: File[];
+  }) => {
+    if (!user || !draftLatLng) return;
+    let media_urls: string[] = [];
+    for (const f of data.files) {
+      try { media_urls.push(await uploadContributionMedia(user.id, f)); } catch { /* ignore */ }
+    }
+    await createContribution({
+      user_id: user.id,
+      title: data.title,
+      category: data.category,
+      testimony: data.description || undefined,
+      year: data.year ? Number(data.year) : undefined,
+      victim_count: data.victims,
+      lat: draftLatLng[0],
+      lng: draftLatLng[1],
+      media_urls,
+    });
     setDraftLatLng(null);
+    await refresh();
   };
 
   return (
@@ -154,7 +195,7 @@ export function MapView({ fullscreen = true }: MapViewProps) {
       {/* Hint */}
       <div className="absolute bottom-3 left-3 right-3 z-[500] flex justify-center pointer-events-none">
         <div className="glass-strong px-3 py-1.5 rounded-full text-[11px] text-muted-foreground flex items-center gap-1.5">
-          <Plus size={12} className="text-primary" /> Tap anywhere on the map to drop a memorial pin
+          <Plus size={12} className="text-primary" /> {user ? "Tap anywhere to drop a memorial pin" : "Sign in to contribute · Tap to begin"}
         </div>
       </div>
 
@@ -171,7 +212,7 @@ export function MapView({ fullscreen = true }: MapViewProps) {
             url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
           />
           <FlyTo center={flyCenter} />
-          <ClickCatcher onClick={setDraftLatLng} />
+          <ClickCatcher onClick={handleMapClick} />
           {filtered.map((pin) => (
             <Marker key={pin.id} position={[pin.lat, pin.lng]} icon={makeIcon(pin.category)}>
               <Popup>
@@ -186,9 +227,6 @@ export function MapView({ fullscreen = true }: MapViewProps) {
                     {pin.year && <span className="px-1.5 py-0.5 rounded-full border border-current flex items-center gap-1"><Calendar size={9} /> {pin.year}</span>}
                     {pin.victims && <span className="px-1.5 py-0.5 rounded-full border border-current flex items-center gap-1"><Users size={9} /> {pin.victims.toLocaleString()}</span>}
                   </div>
-                  <button className="mt-2 inline-flex items-center gap-1 font-medium" style={{ color: "oklch(0.82 0.14 80)" }}>
-                    <BookOpen size={11} /> Read full story
-                  </button>
                 </div>
               </Popup>
             </Marker>
@@ -201,13 +239,12 @@ export function MapView({ fullscreen = true }: MapViewProps) {
         <div className="h-full w-full flex items-center justify-center text-muted-foreground text-xs">Loading map…</div>
       )}
 
-      {/* Contribute modal */}
       <AnimatePresence>
         {draftLatLng && (
           <ContributeModal
             latlng={draftLatLng}
             onClose={() => setDraftLatLng(null)}
-            onSubmit={addPin}
+            onSubmit={submitContribution}
           />
         )}
       </AnimatePresence>
