@@ -120,9 +120,9 @@ export function SideMenu({ open, onClose }: SideMenuProps) {
               ))}
             </nav>
 
-            <button className="flex items-center gap-3 px-4 py-3 text-sm text-foreground border-t border-border hover:bg-muted transition-colors">
-              <LogOut size={18} className="text-muted-foreground" />
-              <span>Log out</span>
+            <button onClick={handleAuth} className="flex items-center gap-3 px-4 py-3 text-sm text-foreground border-t border-border hover:bg-muted transition-colors">
+              {user ? <LogOut size={18} className="text-muted-foreground" /> : <LogIn size={18} className="text-muted-foreground" />}
+              <span>{user ? "Log out" : "Sign in / Sign up"}</span>
             </button>
           </motion.aside>
         </>
