@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   X, User, Settings, Archive, Bookmark, BookOpen, MapPin,
-  Bell, Shield, HelpCircle, LogOut, Moon
+  Bell, Shield, HelpCircle, LogOut, Moon, Clock, Heart
 } from "lucide-react";
 import { useProfile } from "@/lib/profile-store";
 
@@ -25,6 +25,8 @@ const sections = [
     items: [
       { to: "/" as const, icon: BookOpen, label: "Home Feed" },
       { to: "/map" as const, icon: MapPin, label: "Memory Map" },
+      { to: "/timeline" as const, icon: Clock, label: "Timeline" },
+      { to: "/reflect" as const, icon: Heart, label: "Reflection" },
       { to: "/stories" as const, icon: BookOpen, label: "Stories" },
     ],
   },
