@@ -2,7 +2,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   X, User, Settings, Archive, Bookmark, BookOpen, MapPin,
-  Bell, Shield, HelpCircle, LogOut, LogIn, Moon, Clock, Heart
+  Bell, Shield, HelpCircle, LogOut, LogIn, Moon, Clock, Heart, PlusCircle
 } from "lucide-react";
 import { useProfile } from "@/lib/profile-store";
 import { useAuth, signOut } from "@/lib/use-auth";
@@ -12,33 +12,47 @@ interface SideMenuProps {
   onClose: () => void;
 }
 
-const sections = [
+type MenuItem = {
+  to: "/" | "/map" | "/profile" | "/archive" | "/saved" | "/notifications" | "/timeline" | "/reflect" | "/stories" | "/settings";
+  icon: typeof User;
+  label: string;
+  search?: Record<string, string>;
+  highlight?: boolean;
+};
+
+const sections: { title: string; items: MenuItem[] }[] = [
+  {
+    title: "Contribute",
+    items: [
+      { to: "/map", icon: PlusCircle, label: "Contribute a Memory", search: { contribute: "1" }, highlight: true },
+    ],
+  },
   {
     title: "You",
     items: [
-      { to: "/profile" as const, icon: User, label: "Profile" },
-      { to: "/archive" as const, icon: Archive, label: "Archive" },
-      { to: "/saved" as const, icon: Bookmark, label: "Saved" },
+      { to: "/profile", icon: User, label: "Profile" },
+      { to: "/archive", icon: Archive, label: "Archive" },
+      { to: "/saved", icon: Bookmark, label: "Saved" },
+      { to: "/notifications", icon: Bell, label: "Notifications" },
     ],
   },
   {
     title: "Explore",
     items: [
-      { to: "/" as const, icon: BookOpen, label: "Home Feed" },
-      { to: "/map" as const, icon: MapPin, label: "Memory Map" },
-      { to: "/timeline" as const, icon: Clock, label: "Timeline" },
-      { to: "/reflect" as const, icon: Heart, label: "Reflection" },
-      { to: "/stories" as const, icon: BookOpen, label: "Stories" },
+      { to: "/", icon: BookOpen, label: "Home Feed" },
+      { to: "/map", icon: MapPin, label: "Memory Map" },
+      { to: "/timeline", icon: Clock, label: "Timeline" },
+      { to: "/reflect", icon: Heart, label: "Reflection" },
+      { to: "/stories", icon: BookOpen, label: "Stories" },
     ],
   },
   {
     title: "Settings",
     items: [
-      { to: "/settings" as const, icon: Settings, label: "Settings & privacy" },
-      { to: "/settings" as const, icon: Bell, label: "Notifications" },
-      { to: "/settings" as const, icon: Shield, label: "Security" },
-      { to: "/settings" as const, icon: Moon, label: "Theme" },
-      { to: "/settings" as const, icon: HelpCircle, label: "Help" },
+      { to: "/settings", icon: Settings, label: "Settings & privacy" },
+      { to: "/settings", icon: Shield, label: "Security" },
+      { to: "/settings", icon: Moon, label: "Theme" },
+      { to: "/settings", icon: HelpCircle, label: "Help" },
     ],
   },
 ];
@@ -78,7 +92,6 @@ export function SideMenu({ open, onClose }: SideMenuProps) {
               </button>
             </div>
 
-            {/* Profile preview */}
             <Link
               to="/profile"
               onClick={onClose}
@@ -109,11 +122,16 @@ export function SideMenu({ open, onClose }: SideMenuProps) {
                     <Link
                       key={`${section.title}-${item.label}`}
                       to={item.to}
+                      search={item.search as never}
                       onClick={onClose}
-                      className="flex items-center gap-3 px-4 py-2.5 text-sm text-foreground hover:bg-muted transition-colors"
+                      className={
+                        item.highlight
+                          ? "mx-3 my-1 flex items-center gap-3 px-4 py-2.5 text-sm rounded-xl btn-gold gold-glow"
+                          : "flex items-center gap-3 px-4 py-2.5 text-sm text-foreground hover:bg-muted transition-colors"
+                      }
                     >
-                      <item.icon size={18} className="text-muted-foreground" />
-                      <span>{item.label}</span>
+                      <item.icon size={18} className={item.highlight ? "text-background" : "text-muted-foreground"} />
+                      <span className={item.highlight ? "text-background font-semibold" : ""}>{item.label}</span>
                     </Link>
                   ))}
                 </div>
