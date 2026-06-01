@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { MapContainer, TileLayer, Marker, Popup, useMap, useMapEvents } from "react-leaflet";
 import L from "leaflet";
 import { motion, AnimatePresence } from "framer-motion";
-import { Search, X, MapPin, Plus, Upload, Calendar, Users, BookOpen, Loader2 } from "lucide-react";
+import { Search, X, MapPin, Plus, Upload, Calendar, Users, Loader2, ArrowRight, Flame } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/use-auth";
-import { useContributions, createContribution, uploadContributionMedia, type Contribution } from "@/lib/contributions";
+import { useContributions, createContribution, uploadContributionMedia } from "@/lib/contributions";
 
 delete (L.Icon.Default.prototype as unknown as { _getIconUrl?: unknown })._getIconUrl;
 L.Icon.Default.mergeOptions({
@@ -49,15 +50,17 @@ interface Pin {
   description: string;
   year?: string;
   victims?: number;
+  authorName?: string;
+  photoUrl?: string;
+  candles?: number;
+  isReal?: boolean; // true if backed by DB row (has /story/$id)
 }
 
 const SEED_PINS: Pin[] = [
-  { id: "1", lat: -1.9536, lng: 30.0606, category: "Memorial Site", title: "Kigali Genocide Memorial", description: "Over 250,000 victims rest here.", year: "1994", victims: 250000 },
-  { id: "2", lat: -2.1492, lng: 30.0972, category: "Church", title: "Nyamata Church Memorial", description: "Site where thousands sought refuge.", year: "1994", victims: 10000 },
-  { id: "3", lat: -2.2069, lng: 30.1247, category: "Church", title: "Ntarama Church Memorial", description: "Memorial preserving the truth.", year: "1994", victims: 5000 },
-  { id: "4", lat: -2.5833, lng: 29.6167, category: "School", title: "Murambi Memorial", description: "Technical school in Nyamagabe.", year: "1994", victims: 50000 },
-  { id: "5", lat: -1.9441, lng: 30.0619, category: "Survivor Story", title: "Jean — Gasabo", description: "A story of resilience." },
-  { id: "6", lat: -2.6075, lng: 29.7406, category: "Survivor Story", title: "Marie — Huye", description: "Remembering family." },
+  { id: "seed-1", lat: -1.9536, lng: 30.0606, category: "Memorial Site", title: "Kigali Genocide Memorial", description: "Over 250,000 victims rest here.", year: "1994", victims: 250000 },
+  { id: "seed-2", lat: -2.1492, lng: 30.0972, category: "Church", title: "Nyamata Church Memorial", description: "Site where thousands sought refuge.", year: "1994", victims: 10000 },
+  { id: "seed-3", lat: -2.2069, lng: 30.1247, category: "Church", title: "Ntarama Church Memorial", description: "Memorial preserving the truth.", year: "1994", victims: 5000 },
+  { id: "seed-4", lat: -2.5833, lng: 29.6167, category: "School", title: "Murambi Memorial", description: "Technical school in Nyamagabe.", year: "1994", victims: 50000 },
 ];
 
 function makeIcon(category: IncidentCategory) {
@@ -88,35 +91,67 @@ function ClickCatcher({ onClick }: { onClick: (latlng: [number, number]) => void
 
 interface MapViewProps {
   fullscreen?: boolean;
+  contributeMode?: boolean;
 }
 
-export function MapView({ fullscreen = true }: MapViewProps) {
+export function MapView({ fullscreen = true, contributeMode = false }: MapViewProps) {
   const [mounted, setMounted] = useState(false);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<IncidentCategory | "all">("all");
   const [flyCenter, setFlyCenter] = useState<[number, number] | null>(null);
   const [draftLatLng, setDraftLatLng] = useState<[number, number] | null>(null);
+  const [showHint, setShowHint] = useState(contributeMode);
+  const [authors, setAuthors] = useState<Record<string, { name: string; avatar: string | null }>>({});
+  const [candleCounts, setCandleCounts] = useState<Record<string, number>>({});
   const { user } = useAuth();
   const navigate = useNavigate();
   const { items: dbItems, refresh } = useContributions();
 
   useEffect(() => { setMounted(true); }, []);
+  useEffect(() => { setShowHint(contributeMode); }, [contributeMode]);
 
-  // Merge seed pins (always shown) with database contributions (geo only)
+  // Enrich contributions with author profile + candle counts
+  useEffect(() => {
+    if (dbItems.length === 0) return;
+    const ids = Array.from(new Set(dbItems.map((c) => c.user_id)));
+    const cids = dbItems.map((c) => c.id);
+    (async () => {
+      const [{ data: profs }, { data: rxns }] = await Promise.all([
+        supabase.from("profiles").select("user_id,display_name,handle,avatar_url").in("user_id", ids),
+        supabase.from("reactions").select("contribution_id").in("contribution_id", cids),
+      ]);
+      const am: Record<string, { name: string; avatar: string | null }> = {};
+      profs?.forEach((p) => {
+        am[p.user_id] = { name: p.display_name || p.handle || "Anonymous", avatar: p.avatar_url };
+      });
+      setAuthors(am);
+      const cc: Record<string, number> = {};
+      rxns?.forEach((r) => { cc[r.contribution_id] = (cc[r.contribution_id] ?? 0) + 1; });
+      setCandleCounts(cc);
+    })();
+  }, [dbItems]);
+
   const allPins: Pin[] = [
     ...SEED_PINS,
     ...dbItems
       .filter((c) => c.lat != null && c.lng != null)
-      .map((c) => ({
-        id: c.id,
-        lat: c.lat as number,
-        lng: c.lng as number,
-        category: (CATEGORIES.includes(c.category as IncidentCategory) ? c.category : "Memorial Site") as IncidentCategory,
-        title: c.title,
-        description: c.testimony ?? "",
-        year: c.year ? String(c.year) : undefined,
-        victims: c.victim_count ?? undefined,
-      })),
+      .map((c) => {
+        const photo = (c.media_urls ?? []).find((u) => /\.(jpe?g|png|webp|gif)$/i.test(u));
+        return {
+          id: c.id,
+          lat: c.lat as number,
+          lng: c.lng as number,
+          category: (CATEGORIES.includes(c.category as IncidentCategory) ? c.category : "Memorial Site") as IncidentCategory,
+          title: c.title,
+          description: c.testimony ?? "",
+          year: c.year ? String(c.year) : undefined,
+          victims: c.victim_count ?? undefined,
+          authorName: authors[c.user_id]?.name,
+          photoUrl: photo,
+          candles: candleCounts[c.id] ?? 0,
+          isReal: true,
+        };
+      }),
   ];
 
   const filtered = allPins.filter((p) => {
@@ -138,6 +173,7 @@ export function MapView({ fullscreen = true }: MapViewProps) {
       return;
     }
     setDraftLatLng(latlng);
+    setShowHint(false);
   };
 
   const submitContribution = async (data: {
@@ -145,7 +181,7 @@ export function MapView({ fullscreen = true }: MapViewProps) {
     year?: string; victims?: number; files: File[];
   }) => {
     if (!user || !draftLatLng) return;
-    let media_urls: string[] = [];
+    const media_urls: string[] = [];
     for (const f of data.files) {
       try { media_urls.push(await uploadContributionMedia(user.id, f)); } catch { /* ignore */ }
     }
@@ -166,7 +202,6 @@ export function MapView({ fullscreen = true }: MapViewProps) {
 
   return (
     <div className={`relative w-full overflow-hidden ${fullscreen ? "h-full" : "h-[420px] rounded-2xl border border-border"}`}>
-      {/* Search + filters overlay */}
       <div className="absolute top-3 left-3 right-3 z-[500] space-y-2">
         <form onSubmit={handleSubmit} className="relative">
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
@@ -192,12 +227,19 @@ export function MapView({ fullscreen = true }: MapViewProps) {
         </div>
       </div>
 
-      {/* Hint */}
-      <div className="absolute bottom-3 left-3 right-3 z-[500] flex justify-center pointer-events-none">
-        <div className="glass-strong px-3 py-1.5 rounded-full text-[11px] text-muted-foreground flex items-center gap-1.5">
-          <Plus size={12} className="text-primary" /> {user ? "Tap anywhere to drop a memorial pin" : "Sign in to contribute · Tap to begin"}
-        </div>
-      </div>
+      <AnimatePresence>
+        {showHint && (
+          <motion.div
+            initial={{ y: 30, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 30, opacity: 0 }}
+            className="absolute bottom-16 left-3 right-3 z-[500] flex justify-center pointer-events-none"
+          >
+            <div className="glass-strong gold-glow px-4 py-2 rounded-full text-xs text-foreground flex items-center gap-2">
+              <Plus size={14} className="text-primary" />
+              {user ? "Tap anywhere on the map to drop a memorial pin" : "Sign in to contribute"}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {mounted ? (
         <MapContainer
@@ -215,18 +257,47 @@ export function MapView({ fullscreen = true }: MapViewProps) {
           <ClickCatcher onClick={handleMapClick} />
           {filtered.map((pin) => (
             <Marker key={pin.id} position={[pin.lat, pin.lng]} icon={makeIcon(pin.category)}>
-              <Popup>
-                <div className="min-w-[200px]">
-                  <div className="flex items-center gap-2">
+              <Popup minWidth={240} maxWidth={280}>
+                <div>
+                  <div className="flex items-center gap-2 mb-1.5">
                     <div className="w-2.5 h-2.5 rounded-full" style={{ background: CATEGORY_COLOR[pin.category] }} />
                     <strong style={{ color: "oklch(0.97 0.01 80)" }}>{pin.title}</strong>
                   </div>
-                  <p className="mt-1" style={{ color: "oklch(0.7 0.02 70)" }}>{pin.description}</p>
-                  <div className="mt-2 flex flex-wrap gap-1.5 text-[10px]" style={{ color: "oklch(0.7 0.02 70)" }}>
-                    <span className="px-1.5 py-0.5 rounded-full border border-current">{pin.category}</span>
-                    {pin.year && <span className="px-1.5 py-0.5 rounded-full border border-current flex items-center gap-1"><Calendar size={9} /> {pin.year}</span>}
-                    {pin.victims && <span className="px-1.5 py-0.5 rounded-full border border-current flex items-center gap-1"><Users size={9} /> {pin.victims.toLocaleString()}</span>}
+                  {pin.photoUrl && (
+                    <img src={pin.photoUrl} alt="" style={{ width: "100%", height: 120, objectFit: "cover", borderRadius: 10, marginBottom: 8 }} />
+                  )}
+                  {pin.description && (
+                    <p style={{ color: "oklch(0.78 0.02 70)", lineHeight: 1.45, margin: "4px 0 6px" }}>
+                      {pin.description.length > 140 ? pin.description.slice(0, 140) + "…" : pin.description}
+                    </p>
+                  )}
+                  {pin.authorName && (
+                    <p style={{ color: "oklch(0.65 0.02 70)", fontSize: 10, margin: "2px 0" }}>
+                      Contributed by <span style={{ color: "oklch(0.82 0.14 80)" }}>{pin.authorName}</span>
+                    </p>
+                  )}
+                  <div className="flex flex-wrap gap-1 mt-1.5" style={{ color: "oklch(0.7 0.02 70)" }}>
+                    <span style={chip}>{pin.category}</span>
+                    {pin.year && <span style={chip}><Calendar size={9} style={{ display: "inline", marginRight: 3 }} />{pin.year}</span>}
+                    {pin.victims != null && <span style={chip}><Users size={9} style={{ display: "inline", marginRight: 3 }} />{pin.victims.toLocaleString()}</span>}
+                    {pin.isReal && (pin.candles ?? 0) > 0 && (
+                      <span style={chip}><Flame size={9} style={{ display: "inline", marginRight: 3 }} />{pin.candles}</span>
+                    )}
                   </div>
+                  {pin.isReal && (
+                    <Link
+                      to="/story/$id"
+                      params={{ id: pin.id }}
+                      style={{
+                        display: "inline-flex", alignItems: "center", gap: 6, marginTop: 10,
+                        padding: "6px 12px", borderRadius: 9999,
+                        background: "linear-gradient(135deg, oklch(0.88 0.14 85), oklch(0.72 0.14 70))",
+                        color: "oklch(0.16 0.005 60)", fontSize: 11, fontWeight: 600, textDecoration: "none",
+                      }}
+                    >
+                      Explore more <ArrowRight size={11} />
+                    </Link>
+                  )}
                 </div>
               </Popup>
             </Marker>
@@ -251,6 +322,11 @@ export function MapView({ fullscreen = true }: MapViewProps) {
     </div>
   );
 }
+
+const chip: React.CSSProperties = {
+  padding: "2px 8px", borderRadius: 9999, fontSize: 10,
+  border: "1px solid oklch(0.78 0.13 78 / 0.3)",
+};
 
 function ContributeModal({
   latlng,
