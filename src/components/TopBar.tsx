@@ -24,9 +24,9 @@ export function TopBar({ title = "Mudaheranwa" }: TopBarProps) {
           {title}
         </Link>
         <div className="flex items-center gap-1">
-          <button className="p-1.5 text-foreground" aria-label="Notifications">
+          <Link to="/notifications" className="p-1.5 text-foreground" aria-label="Notifications">
             <Bell size={19} />
-          </button>
+          </Link>
           <Link to="/reflect" className="p-1.5 text-foreground" aria-label="Reflect">
             <Send size={19} />
           </Link>
