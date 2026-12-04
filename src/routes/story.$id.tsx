@@ -11,6 +11,10 @@ export const Route = createFileRoute("/story/$id")({
     meta: [
       { title: "Story — Mudaheranwa" },
       { name: "description", content: "Read the full memorial story and community reflections." },
+      { property: "og:title", content: "Story — Mudaheranwa" },
+      { property: "og:description", content: "Read a memorial testimony and its community reflections." },
+      { property: "og:type", content: "article" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: StoryDetail,
@@ -131,9 +135,12 @@ function StoryDetail() {
           )}
 
           {story.testimony && (
+            <>
+            {(story.media_urls ?? []).filter(url => /\.(mp4|webm|mov|m4v)$/i.test(url)).map(url => <video key={url} src={url} controls playsInline className="w-full max-h-[60dvh] mt-5" />)}
             <p className="mt-5 text-[15px] leading-relaxed whitespace-pre-wrap text-foreground/90 font-display">
               {story.testimony}
             </p>
+            </>
           )}
 
           <div className="mt-5 flex items-center gap-2">

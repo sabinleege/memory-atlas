@@ -42,10 +42,9 @@ export const Route = createRootRoute({
       { name: "theme-color", content: "#121212" },
       { name: "twitter:title", content: "Mudaheranwa — Preserve Memories, Honor History" },
       { name: "twitter:description", content: "A memory-preserving platform dedicated to documenting and reflecting on the Genocide Against the Tutsi." },
-      { property: "og:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/678d5517-1aa9-4798-9dd5-09b768475ecc/id-preview-a96ed759--ebe52fae-dc79-46fe-9952-bc2dbddc0f5c.lovable.app-1776590783362.png" },
-      { name: "twitter:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/678d5517-1aa9-4798-9dd5-09b768475ecc/id-preview-a96ed759--ebe52fae-dc79-46fe-9952-bc2dbddc0f5c.lovable.app-1776590783362.png" },
     ],
     links: [
+      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700&display=swap" },
       {
         rel: "stylesheet",
         href: appCss,

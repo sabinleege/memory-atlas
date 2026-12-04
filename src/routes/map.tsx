@@ -13,6 +13,8 @@ export const Route = createFileRoute("/map")({
       { name: "description", content: "Interactive map of Rwanda's memorial sites and survivor stories. Tap to contribute." },
       { property: "og:title", content: "Memory Map — Mudaheranwa" },
       { property: "og:description", content: "Walk Rwanda's living memory. Tap to drop a pin." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: MapPage,
@@ -23,7 +25,7 @@ function MapPage() {
   return (
     <div className="flex flex-col h-dvh">
       <TopBar title="Memory Map" />
-      <main className="flex-1 pb-[60px]">
+      <main className="flex-1 min-h-0 pb-[60px]">
         <MapView contributeMode={s.contribute === "1"} />
       </main>
     </div>

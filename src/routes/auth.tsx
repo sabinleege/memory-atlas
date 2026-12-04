@@ -11,6 +11,10 @@ export const Route = createFileRoute("/auth")({
     meta: [
       { title: "Sign In — Mudaheranwa" },
       { name: "description", content: "Sign in or create an account to share memorials and stories." },
+      { property: "og:title", content: "Sign In — Mudaheranwa" },
+      { property: "og:description", content: "Join Mudaheranwa to share place-based memories and video testimonies." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: AuthPage,

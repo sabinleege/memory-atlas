@@ -1,19 +1,16 @@
 import { Link, useLocation } from "@tanstack/react-router";
-import { Home, MapPin, Bell, Heart, User as UserIcon } from "lucide-react";
+import { MapPin, Clapperboard } from "lucide-react";
 
 export function BottomNav() {
   const location = useLocation();
 
   const items = [
-    { to: "/" as const, icon: Home, label: "Home" },
     { to: "/map" as const, icon: MapPin, label: "Explore Map" },
-    { to: "/notifications" as const, icon: Bell, label: "Alerts" },
-    { to: "/reflect" as const, icon: Heart, label: "Reflect" },
-    { to: "/profile" as const, icon: UserIcon, label: "Profile" },
+    { to: "/" as const, icon: Clapperboard, label: "Reels" },
   ];
 
   return (
-    <nav className="bottom-nav fixed bottom-0 left-0 right-0 z-50 grid grid-cols-5 items-center px-2 h-[60px] pb-[env(safe-area-inset-bottom)]">
+    <nav className="bottom-nav fixed bottom-0 left-0 right-0 z-50 grid grid-cols-2 items-center px-2 h-[60px] pb-[env(safe-area-inset-bottom)]">
       {items.map(({ to, icon: Icon, label }) => {
         const isActive = location.pathname === to;
         return (

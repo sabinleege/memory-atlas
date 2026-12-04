@@ -20,19 +20,22 @@ export interface Contribution {
 export function useContributions() {
   const [items, setItems] = useState<Contribution[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   const refresh = useCallback(async () => {
-    const { data } = await supabase
+    setError("");
+    const { data, error: queryError } = await supabase
       .from("contributions")
       .select("*")
       .order("created_at", { ascending: false });
-    setItems((data ?? []) as Contribution[]);
+    if (queryError) setError(queryError.message);
+    else setItems((data ?? []) as Contribution[]);
     setLoading(false);
   }, []);
 
   useEffect(() => { refresh(); }, [refresh]);
 
-  return { items, loading, refresh };
+  return { items, loading, error, refresh };
 }
 
 export async function uploadContributionMedia(userId: string, file: File): Promise<string> {

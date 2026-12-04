@@ -1,19 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { MapContainer, TileLayer, Marker, Popup, useMap, useMapEvents } from "react-leaflet";
-import L from "leaflet";
+import { GoogleMemoryMap } from "./GoogleMemoryMap";
+import { Button } from "./ui/button";
 import { motion, AnimatePresence } from "framer-motion";
 import { Search, X, MapPin, Plus, Upload, Calendar, Users, Loader2, ArrowRight, Flame } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/use-auth";
 import { useContributions, createContribution, uploadContributionMedia } from "@/lib/contributions";
 
-delete (L.Icon.Default.prototype as unknown as { _getIconUrl?: unknown })._getIconUrl;
-L.Icon.Default.mergeOptions({
-  iconRetinaUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png",
-  iconUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png",
-  shadowUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png",
-});
 
 export type IncidentCategory =
   | "Memorial Site" | "Mass Grave" | "Roadblock" | "Killing Site"
@@ -63,31 +57,6 @@ const SEED_PINS: Pin[] = [
   { id: "seed-4", lat: -2.5833, lng: 29.6167, category: "School", title: "Murambi Memorial", description: "Technical school in Nyamagabe.", year: "1994", victims: 50000 },
 ];
 
-function makeIcon(category: IncidentCategory) {
-  const color = CATEGORY_COLOR[category];
-  const ring = "oklch(0.16 0.005 60)";
-  return L.divIcon({
-    className: "",
-    html: `<div style="position:relative;width:22px;height:22px">
-      <div style="position:absolute;inset:0;border-radius:9999px;background:${color};opacity:.35;animation:pulse 2.4s ease-out infinite"></div>
-      <div style="position:absolute;inset:4px;border-radius:9999px;background:${color};border:2px solid ${ring};box-shadow:0 4px 14px rgba(0,0,0,.5)"></div>
-    </div>
-    <style>@keyframes pulse{0%{transform:scale(.6);opacity:.6}100%{transform:scale(1.6);opacity:0}}</style>`,
-    iconSize: [22, 22],
-    iconAnchor: [11, 11],
-  });
-}
-
-function FlyTo({ center }: { center: [number, number] | null }) {
-  const map = useMap();
-  useEffect(() => { if (center) map.flyTo(center, 12, { duration: 1.2 }); }, [center, map]);
-  return null;
-}
-
-function ClickCatcher({ onClick }: { onClick: (latlng: [number, number]) => void }) {
-  useMapEvents({ click: (e) => onClick([e.latlng.lat, e.latlng.lng]) });
-  return null;
-}
 
 interface MapViewProps {
   fullscreen?: boolean;
@@ -95,7 +64,7 @@ interface MapViewProps {
 }
 
 export function MapView({ fullscreen = true, contributeMode = false }: MapViewProps) {
-  const [mounted, setMounted] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<IncidentCategory | "all">("all");
   const [flyCenter, setFlyCenter] = useState<[number, number] | null>(null);
@@ -107,7 +76,6 @@ export function MapView({ fullscreen = true, contributeMode = false }: MapViewPr
   const navigate = useNavigate();
   const { items: dbItems, refresh } = useContributions();
 
-  useEffect(() => { setMounted(true); }, []);
   useEffect(() => { setShowHint(contributeMode); }, [contributeMode]);
 
   // Enrich contributions with author profile + candle counts
@@ -183,7 +151,7 @@ export function MapView({ fullscreen = true, contributeMode = false }: MapViewPr
     if (!user || !draftLatLng) return;
     const media_urls: string[] = [];
     for (const f of data.files) {
-      try { media_urls.push(await uploadContributionMedia(user.id, f)); } catch { /* ignore */ }
+      media_urls.push(await uploadContributionMedia(user.id, f));
     }
     await createContribution({
       user_id: user.id,
@@ -241,24 +209,10 @@ export function MapView({ fullscreen = true, contributeMode = false }: MapViewPr
         )}
       </AnimatePresence>
 
-      {mounted ? (
-        <MapContainer
-          center={[-1.9403, 29.8739]}
-          zoom={8}
-          scrollWheelZoom
-          className="h-full w-full"
-          zoomControl={false}
-        >
-          <TileLayer
-            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'
-            url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
-          />
-          <FlyTo center={flyCenter} />
-          <ClickCatcher onClick={handleMapClick} />
-          {filtered.map((pin) => (
-            <Marker key={pin.id} position={[pin.lat, pin.lng]} icon={makeIcon(pin.category)}>
-              <Popup minWidth={240} maxWidth={280}>
-                <div>
+      <GoogleMemoryMap points={filtered} center={flyCenter} draft={draftLatLng} onSelect={setSelectedId} onClick={handleMapClick} />
+      {filtered.filter(pin => pin.id === selectedId).map(pin => (
+                <div key={pin.id} className="absolute bottom-16 left-3 right-3 sm:left-auto sm:w-80 z-[500] glass-strong rounded-lg p-4 text-sm max-h-[45%] overflow-auto">
+                  <Button aria-label="Close memory" variant="ghost" size="icon" className="float-right" onClick={() => setSelectedId(null)}><X /></Button>
                   <div className="flex items-center gap-2 mb-1.5">
                     <div className="w-2.5 h-2.5 rounded-full" style={{ background: CATEGORY_COLOR[pin.category] }} />
                     <strong style={{ color: "oklch(0.97 0.01 80)" }}>{pin.title}</strong>
@@ -299,16 +253,7 @@ export function MapView({ fullscreen = true, contributeMode = false }: MapViewPr
                     </Link>
                   )}
                 </div>
-              </Popup>
-            </Marker>
-          ))}
-          {draftLatLng && (
-            <Marker position={draftLatLng} icon={makeIcon("Memorial Site")} />
-          )}
-        </MapContainer>
-      ) : (
-        <div className="h-full w-full flex items-center justify-center text-muted-foreground text-xs">Loading map…</div>
-      )}
+      ))}
 
       <AnimatePresence>
         {draftLatLng && (
@@ -344,12 +289,14 @@ function ContributeModal({
   const [victims, setVictims] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || busy) return;
     setBusy(true);
+    setError("");
     try {
       await onSubmit({
         title: title.trim(),
@@ -359,7 +306,8 @@ function ContributeModal({
         victims: victims ? Number(victims) : undefined,
         files,
       });
-    } finally { setBusy(false); }
+    } catch (e) { setError(e instanceof Error ? e.message : "Your memory could not be saved. Please try again."); }
+    finally { setBusy(false); }
   };
 
   return (
@@ -432,10 +380,11 @@ function ContributeModal({
             Contributions are treated with respect and preserved for the community.
           </p>
 
-          <button type="submit" disabled={busy} className="btn-gold w-full py-3 text-sm flex items-center justify-center gap-2 disabled:opacity-50">
+           {error && <p role="alert" className="text-destructive text-sm">{error}</p>}
+           <Button type="submit" disabled={busy} className="w-full py-3 text-sm flex items-center justify-center gap-2 disabled:opacity-50">
             {busy && <Loader2 size={14} className="animate-spin" />}
             Place memorial pin
-          </button>
+           </Button>
         </form>
       </motion.div>
     </motion.div>
