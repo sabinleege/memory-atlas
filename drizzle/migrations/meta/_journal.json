@@ -8,6 +8,13 @@
       "when": 1796388604149,
       "tag": "0000_restore_contribution_role_check_access",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796489339288,
+      "tag": "0001_restrict_profiles_and_comments_select_rls",
+      "breakpoints": true
     }
   ]
 }
