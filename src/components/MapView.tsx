@@ -6,6 +6,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Search, X, MapPin, Plus, Upload, Calendar, Users, Loader2, ArrowRight, Flame } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/use-auth";
+import { VerifiedBadge } from "./VerifiedBadge";
 import { useContributions, createContribution, uploadContributionMedia } from "@/lib/contributions";
 
 
@@ -47,6 +48,7 @@ interface Pin {
   authorName?: string;
   photoUrl?: string;
   candles?: number;
+  verified?: boolean;
   isReal?: boolean; // true if backed by DB row (has /story/$id)
 }
 
@@ -61,9 +63,11 @@ const SEED_PINS: Pin[] = [
 interface MapViewProps {
   fullscreen?: boolean;
   contributeMode?: boolean;
+  /** Creator mode: tapping the map drops a new memory. Explorer mode is view-only. */
+  editable?: boolean;
 }
 
-export function MapView({ fullscreen = true, contributeMode = false }: MapViewProps) {
+export function MapView({ fullscreen = true, contributeMode = false, editable = false }: MapViewProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<IncidentCategory | "all">("all");
@@ -118,6 +122,7 @@ export function MapView({ fullscreen = true, contributeMode = false }: MapViewPr
           photoUrl: photo,
           candles: candleCounts[c.id] ?? 0,
           isReal: true,
+          verified: Boolean(c.verified),
         };
       }),
   ];
@@ -136,6 +141,7 @@ export function MapView({ fullscreen = true, contributeMode = false }: MapViewPr
   };
 
   const handleMapClick = (latlng: [number, number]) => {
+    if (!editable) return;
     if (!user) {
       navigate({ to: "/auth" });
       return;
@@ -196,7 +202,7 @@ export function MapView({ fullscreen = true, contributeMode = false }: MapViewPr
       </div>
 
       <AnimatePresence>
-        {showHint && (
+        {editable && showHint && (
           <motion.div
             initial={{ y: 30, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 30, opacity: 0 }}
             className="absolute bottom-16 left-3 right-3 z-[500] flex justify-center pointer-events-none"
@@ -216,6 +222,7 @@ export function MapView({ fullscreen = true, contributeMode = false }: MapViewPr
                   <div className="flex items-center gap-2 mb-1.5">
                     <div className="w-2.5 h-2.5 rounded-full" style={{ background: CATEGORY_COLOR[pin.category] }} />
                     <strong style={{ color: "oklch(0.97 0.01 80)" }}>{pin.title}</strong>
+                    {pin.verified && <VerifiedBadge />}
                   </div>
                   {pin.photoUrl && (
                     <img src={pin.photoUrl} alt="" style={{ width: "100%", height: 120, objectFit: "cover", borderRadius: 10, marginBottom: 8 }} />

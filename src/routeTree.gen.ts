@@ -12,6 +12,8 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as MapRouteImport } from './routes/map'
+import { Route as ProfileRouteImport } from './routes/profile'
+import { Route as StudioRouteImport } from './routes/studio'
 import { Route as StoryIdRouteImport } from './routes/story.$id'
 
 const IndexRoute = IndexRouteImport.update({
@@ -29,6 +31,16 @@ const MapRoute = MapRouteImport.update({
   path: '/map',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ProfileRoute = ProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StudioRoute = StudioRouteImport.update({
+  id: '/studio',
+  path: '/studio',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const StoryIdRoute = StoryIdRouteImport.update({
   id: '/story/$id',
   path: '/story/$id',
@@ -39,12 +51,16 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/map': typeof MapRoute
+  '/profile': typeof ProfileRoute
+  '/studio': typeof StudioRoute
   '/story/$id': typeof StoryIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/map': typeof MapRoute
+  '/profile': typeof ProfileRoute
+  '/studio': typeof StudioRoute
   '/story/$id': typeof StoryIdRoute
 }
 export interface FileRoutesById {
@@ -52,20 +68,25 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/map': typeof MapRoute
+  '/profile': typeof ProfileRoute
+  '/studio': typeof StudioRoute
   '/story/$id': typeof StoryIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/auth' | '/map' | '/story/$id'
+  fullPaths: '/' | '/auth' | '/map' | '/profile' | '/studio' | '/story/$id'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/auth' | '/map' | '/story/$id'
-  id: '__root__' | '/' | '/auth' | '/map' | '/story/$id'
+  to: '/' | '/auth' | '/map' | '/profile' | '/studio' | '/story/$id'
+  id:
+    '__root__' | '/' | '/auth' | '/map' | '/profile' | '/studio' | '/story/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthRoute: typeof AuthRoute
   MapRoute: typeof MapRoute
+  ProfileRoute: typeof ProfileRoute
+  StudioRoute: typeof StudioRoute
   StoryIdRoute: typeof StoryIdRoute
 }
 
@@ -92,6 +113,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MapRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/profile': {
+      id: '/profile'
+      path: '/profile'
+      fullPath: '/profile'
+      preLoaderRoute: typeof ProfileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/studio': {
+      id: '/studio'
+      path: '/studio'
+      fullPath: '/studio'
+      preLoaderRoute: typeof StudioRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/story/$id': {
       id: '/story/$id'
       path: '/story/$id'
@@ -106,6 +141,8 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthRoute: AuthRoute,
   MapRoute: MapRoute,
+  ProfileRoute: ProfileRoute,
+  StudioRoute: StudioRoute,
   StoryIdRoute: StoryIdRoute,
 }
 export const routeTree = rootRouteImport

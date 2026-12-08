@@ -7,8 +7,17 @@ import { useAuth } from "@/lib/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { createContribution, uploadContributionMedia, useContributions, type Contribution } from "@/lib/contributions";
 import { reelStories, reelVideo } from "@/lib/reels";
+import { setContributionVerified } from "@/lib/contributions";
+import { useIsAdmin } from "@/lib/social";
+import { VerifiedBadge } from "./VerifiedBadge";
+import { BadgeCheck } from "lucide-react";
 
-function Reel({ item }: { item: Contribution }) {
+function Reel({ item, canVerify }: { item: Contribution; canVerify: boolean }) {
+  const [verified, setVerified] = useState(Boolean(item.verified));
+  const toggleVerify = async () => {
+    try { await setContributionVerified(item.id, !verified); setVerified(!verified); }
+    catch { setNotice("Verification could not be changed. Please try again."); }
+  };
   const video = useRef<HTMLVideoElement>(null);
   const [author, setAuthor] = useState("Community member");
   const [notice, setNotice] = useState("");
@@ -34,11 +43,12 @@ function Reel({ item }: { item: Contribution }) {
     <video ref={video} src={reelVideo(item)} controls playsInline muted loop preload="metadata" className="w-full h-[70%] object-contain" aria-label={item.title} />
     <div className="px-5 pt-4 pb-3">
       <p className="text-xs text-primary">{author}{item.location_name ? ` · ${item.location_name}` : ""}</p>
-      <h2 className="text-2xl mt-1 break-words">{item.title}</h2>
+      <h2 className="text-2xl mt-1 break-words flex items-center gap-2">{item.title}{verified && <VerifiedBadge />}</h2>
       <p className="text-sm text-muted-foreground line-clamp-2 mt-2 break-words">{item.testimony}</p>
       <div className="flex items-center gap-2 mt-3">
         <Button asChild variant="outline" size="sm"><Link to="/story/$id" params={{ id: item.id }}><MessageCircle /> Full story</Link></Button>
         <Button variant="ghost" size="icon" onClick={share} title="Share story" aria-label="Share story"><Share2 /></Button>
+        {canVerify && <Button variant="ghost" size="sm" onClick={() => void toggleVerify()}><BadgeCheck /> {verified ? "Remove verification" : "Verify"}</Button>}
         <span role="status" className="text-xs text-muted-foreground">{notice}</span>
       </div>
     </div>
@@ -59,12 +69,13 @@ export function ReelsFeed() {
   const [preview, setPreview] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const stories = reelStories(items);
+  const canVerify = useIsAdmin();
   useEffect(() => {
     if (!file) { setPreview(""); return; }
     const url = URL.createObjectURL(file); setPreview(url);
     return () => URL.revokeObjectURL(url);
   }, [file]);
-  const start = () => { if (!user) { void navigate({ to: "/auth" }); return; } setUploadError(""); setOpen(true); };
+  const start = () => { if (!user) { void navigate({ to: "/auth" }); return; } void navigate({ to: "/studio" }); };
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!user || !file || !title.trim() || busy) return;
@@ -82,7 +93,7 @@ export function ReelsFeed() {
       <h1 className="text-2xl">Reels</h1><Button onClick={start} size="sm"><Plus /> Share your story</Button>
     </div>
     <main className="flex-1 min-h-0 overflow-y-auto snap-y snap-mandatory no-scrollbar">
-      {loading ? <p role="status" className="p-8 text-center text-muted-foreground">Loading stories…</p> : error ? <div className="p-8 text-center"><p role="alert" className="text-destructive">{error}</p><Button onClick={() => void refresh()} className="mt-4" variant="outline">Try again</Button></div> : stories.length ? stories.map(item => <Reel key={item.id} item={item} />) : <div className="h-full flex flex-col items-center justify-center px-6 text-center gap-4">
+      {loading ? <p role="status" className="p-8 text-center text-muted-foreground">Loading stories…</p> : error ? <div className="p-8 text-center"><p role="alert" className="text-destructive">{error}</p><Button onClick={() => void refresh()} className="mt-4" variant="outline">Try again</Button></div> : stories.length ? stories.map(item => <Reel key={item.id} item={item} canVerify={canVerify} />) : <div className="h-full flex flex-col items-center justify-center px-6 text-center gap-4">
         <Clapperboard size={44} strokeWidth={1} className="text-primary" /><h2 className="text-3xl">Stories yet to be told</h2><p className="text-sm text-muted-foreground">No video stories have been shared yet.</p><Button onClick={start}><Plus /> Share the first story</Button>
       </div>}
     </main>

@@ -93,6 +93,9 @@ export type Database = {
           title: string
           updated_at: string
           user_id: string
+          verified: boolean
+          verified_at: string | null
+          verified_by: string | null
           victim_count: number | null
           year: number | null
         }
@@ -111,6 +114,9 @@ export type Database = {
           title: string
           updated_at?: string
           user_id: string
+          verified?: boolean
+          verified_at?: string | null
+          verified_by?: string | null
           victim_count?: number | null
           year?: number | null
         }
@@ -128,6 +134,9 @@ export type Database = {
           title?: string
           updated_at?: string
           user_id?: string
+          verified?: boolean
+          verified_at?: string | null
+          verified_by?: string | null
           victim_count?: number | null
           year?: number | null
         }

@@ -15,6 +15,9 @@ export interface Contribution {
   media_urls: string[] | null;
   status: string;
   created_at: string;
+  verified?: boolean;
+  verified_by?: string | null;
+  verified_at?: string | null;
 }
 
 export function useContributions() {
@@ -68,4 +71,9 @@ export async function createContribution(input: {
     .single();
   if (error) throw error;
   return data as Contribution;
+}
+
+export async function setContributionVerified(id: string, verified: boolean) {
+  const { error } = await supabase.from("contributions").update({ verified }).eq("id", id);
+  if (error) throw error;
 }
