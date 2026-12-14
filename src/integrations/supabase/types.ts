@@ -14,6 +14,37 @@ export type Database = {
   }
   public: {
     Tables: {
+      account_details: {
+        Row: {
+          age: number | null
+          connection_to_genocide: string | null
+          created_at: string
+          current_location: string | null
+          phone: string | null
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          age?: number | null
+          connection_to_genocide?: string | null
+          created_at?: string
+          current_location?: string | null
+          phone?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          age?: number | null
+          connection_to_genocide?: string | null
+          created_at?: string
+          current_location?: string | null
+          phone?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       archive_items: {
         Row: {
           category: string
@@ -315,6 +346,26 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      get_map_memory_clusters: {
+        Args: {
+          east: number
+          north: number
+          south: number
+          west: number
+          zoom: number
+        }
+        Returns: {
+          category: string
+          cluster_key: string
+          contribution_id: string
+          has_media: boolean
+          item_count: number
+          lat: number
+          lng: number
+          title: string
+          verified: boolean
+        }[]
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
