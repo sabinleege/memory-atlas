@@ -22,7 +22,7 @@ export const Route = createFileRoute("/studio")({
 function StudioPage() {
   const { user, loading } = useAuth();
   const navigate = useNavigate();
-  useEffect(() => { if (!loading && !user) void navigate({ to: "/auth" }); }, [loading, user, navigate]);
+  useEffect(() => { if (!loading && !user) void navigate({ to: "/profile" }); }, [loading, user, navigate]);
   if (!user) return <p role="status" className="p-8 text-center text-muted-foreground">Loading studio…</p>;
   return (
     <div className="min-h-dvh pb-[76px]">
@@ -116,7 +116,7 @@ function CreatePost({ userId, onDone }: { userId: string; onDone: () => void }) 
         </div>
         <input ref={input} type="file" multiple accept="video/mp4,video/webm,video/quicktime,video/x-m4v,image/*" className="hidden" onChange={(e) => setFiles(Array.from(e.target.files ?? []))} />
         <label className="block text-sm">Title<input required maxLength={120} value={title} onChange={(e) => setTitle(e.target.value)} className="mt-1 w-full bg-input border border-border rounded-md p-2" /></label>
-        <label className="block text-sm">Your testimony<textarea maxLength={2000} rows={3} value={testimony} onChange={(e) => setTestimony(e.target.value)} className="mt-1 w-full bg-input border border-border rounded-md p-2 resize-none" /></label>
+        <label className="block text-sm">Reel description<textarea required maxLength={2000} rows={4} value={testimony} onChange={(e) => setTestimony(e.target.value)} placeholder="Describe the story, the people involved and what viewers should remember…" className="mt-1 w-full bg-input border border-border rounded-md p-2 resize-none" /></label>
         <label className="block text-sm">Place (optional)<input maxLength={120} value={place} onChange={(e) => setPlace(e.target.value)} className="mt-1 w-full bg-input border border-border rounded-md p-2" /></label>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         <Button type="submit" disabled={!files.length || busy} className="w-full">{busy ? <Loader2 className="animate-spin" /> : <Upload />}{busy ? "Sharing…" : "Share post"}</Button>

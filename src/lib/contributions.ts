@@ -13,8 +13,10 @@ export interface Contribution {
   lat: number | null;
   lng: number | null;
   media_urls: string[] | null;
+  audio_url: string | null;
   status: string;
   created_at: string;
+  updated_at: string;
   verified?: boolean;
   verified_by?: string | null;
   verified_at?: string | null;

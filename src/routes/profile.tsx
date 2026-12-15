@@ -148,7 +148,7 @@ function EditProfile({ open, onOpenChange, welcome, userId, profile, update }: {
     event.preventDefault(); setError("");
     if (!/^[a-zA-Z0-9._]{3,30}$/.test(handle.trim().replace(/^@/, ""))) { setError("Username must be 3–30 letters, numbers, dots or underscores."); return; }
     const parsed = parseAccountDetails(details);
-    if ("error" in parsed) { setError(parsed.error); return; }
+    if ("error" in parsed) { setError(parsed.error ?? "Check your private welcome details"); return; }
     setBusy(true);
     try {
       await saveAccountDetails(userId, parsed.data);

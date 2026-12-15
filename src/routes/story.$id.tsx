@@ -1,6 +1,8 @@
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { ArrowLeft, MapPin, Calendar, Users, Heart, Flame, Send } from "lucide-react";
+import { ArrowLeft, MapPin, Calendar, Users, Heart, Flame, Send, FileText } from "lucide-react";
+import { VerifiedBadge } from "@/components/VerifiedBadge";
+import { mediaFileName, mediaKind } from "@/lib/media";
 import { TopBar } from "@/components/TopBar";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/use-auth";
@@ -96,7 +98,11 @@ function StoryDetail() {
     </div>
   );
 
-  const photos = (story.media_urls ?? []).filter((u) => /\.(jpe?g|png|webp|gif)$/i.test(u));
+  const media = [...(story.media_urls ?? []), ...(story.audio_url ? [story.audio_url] : [])];
+  const photos = media.filter((url) => mediaKind(url) === "image");
+  const videos = media.filter((url) => mediaKind(url) === "video");
+  const audio = media.filter((url) => mediaKind(url) === "audio");
+  const documents = media.filter((url) => mediaKind(url) === "document");
   const authorName = author?.display_name || author?.handle || "Anonymous";
 
   return (
@@ -109,7 +115,7 @@ function StoryDetail() {
 
         <article className="story-card p-5">
           <span className="text-[10px] uppercase tracking-[0.2em] text-primary">{story.category}</span>
-          <h1 className="font-display text-3xl mt-1 leading-tight">{story.title}</h1>
+          <h1 className="font-display text-3xl mt-1 leading-tight flex flex-wrap items-center gap-2">{story.title}{story.verified && <VerifiedBadge />}</h1>
 
           <div className="mt-3 flex items-center gap-3">
             {author?.avatar_url
@@ -130,18 +136,13 @@ function StoryDetail() {
 
           {photos.length > 0 && (
             <div className="mt-4 grid grid-cols-2 gap-2">
-              {photos.map((u) => <img key={u} src={u} alt="" className="rounded-xl object-cover aspect-square" />)}
+              {photos.map((url) => <img key={url} src={url} alt={`Attachment for ${story.title}`} loading="lazy" className="rounded-xl object-cover aspect-square" />)}
             </div>
           )}
-
-          {story.testimony && (
-            <>
-            {(story.media_urls ?? []).filter(url => /\.(mp4|webm|mov|m4v)$/i.test(url)).map(url => <video key={url} src={url} controls playsInline className="w-full max-h-[60dvh] mt-5" />)}
-            <p className="mt-5 text-[15px] leading-relaxed whitespace-pre-wrap text-foreground/90 font-display">
-              {story.testimony}
-            </p>
-            </>
-          )}
+          {videos.map((url) => <video key={url} src={url} controls playsInline preload="metadata" className="w-full max-h-[60dvh] mt-5" />)}
+          {audio.map((url) => <audio key={url} src={url} controls preload="none" className="mt-4 w-full" />)}
+          {documents.length > 0 && <div className="mt-4 space-y-2">{documents.map((url) => <a key={url} href={url} target="_blank" rel="noreferrer" className="flex items-center gap-2 rounded-lg border border-border p-3 text-sm text-primary hover:bg-card"><FileText size={16} /><span className="truncate">{mediaFileName(url)}</span></a>)}</div>}
+          {story.testimony && <p className="mt-5 text-[15px] leading-relaxed whitespace-pre-wrap text-foreground/90 font-display">{story.testimony}</p>}
 
           <div className="mt-5 flex items-center gap-2">
             <button

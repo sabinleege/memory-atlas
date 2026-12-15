@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 export const CONNECTION_OPTIONS = [
   "Survivor",
   "Person persecuted during the genocide",
+  "Perpetrator of genocide",
   "Family member or descendant",
   "Witness",
   "Rescuer",

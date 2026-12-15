@@ -9,7 +9,7 @@ import { useAuth } from "@/lib/use-auth";
 import { CONNECTION_OPTIONS, emptyAccountDetails, parseAccountDetails, type AccountDetailsFormState } from "@/lib/account-details";
 
 export const Route = createFileRoute("/auth")({
-  validateSearch: (search: Record<string, unknown>): { mode: "signin" | "signup" } => ({ mode: search.mode === "signup" ? "signup" : "signin" }),
+  validateSearch: (search: Record<string, unknown>): { mode?: "signin" | "signup" } => search.mode === "signup" ? { mode: "signup" } : search.mode === "signin" ? { mode: "signin" } : {},
   head: () => ({
     meta: [
       { title: "Sign In — Mudaheranwa" },
@@ -31,7 +31,7 @@ const credentialsSchema = z.object({
 
 function AuthPage() {
   const navigate = useNavigate();
-  const { mode } = Route.useSearch();
+  const { mode = "signin" } = Route.useSearch();
   const { user } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -52,7 +52,7 @@ function AuthPage() {
     const credentials = credentialsSchema.safeParse({ email, password, displayName });
     if (!credentials.success) { setError(credentials.error.issues[0]?.message ?? "Check your details"); return; }
     const accountDetails = mode === "signup" ? parseAccountDetails(details) : null;
-    if (accountDetails && "error" in accountDetails) { setError(accountDetails.error); return; }
+    if (accountDetails && "error" in accountDetails) { setError(accountDetails.error ?? "Check your welcome answers"); return; }
     setBusy(true);
     try {
       if (mode === "signup" && accountDetails?.data) {
